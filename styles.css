@@ -62,6 +62,11 @@
   background: var(--background-modifier-hover);
 }
 
+.gva-icon-btn.is-active {
+  background: var(--background-modifier-hover);
+  color: var(--interactive-accent);
+}
+
 .gva-messages {
   flex: 1;
   overflow-y: auto;
@@ -159,6 +164,14 @@
   background: var(--background-modifier-hover);
   text-decoration: none;
   cursor: pointer;
+}
+
+.gva-ref-folder-tag {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(var(--color-orange-rgb), 0.14);
+  color: var(--text-normal);
 }
 
 .gva-traces {
@@ -405,6 +418,7 @@
 
 /* Composer */
 .gva-composer {
+  position: relative;
   border-top: 1px solid var(--background-modifier-border);
   padding: 8px 12px 12px;
   background: var(--background-secondary);
@@ -412,6 +426,196 @@
   flex-direction: column;
   gap: 6px;
   flex-shrink: 0;
+}
+
+/* @ Mention Autocomplete Popup */
+.gva-mention-popup {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 100%;
+  margin-bottom: 6px;
+  max-height: 230px;
+  overflow-y: auto;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-s);
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+}
+
+.gva-mention-header {
+  padding: 5px 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.gva-mention-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  cursor: pointer;
+  min-height: 34px;
+}
+
+.gva-mention-item:hover,
+.gva-mention-item.is-active {
+  background: var(--background-modifier-hover);
+}
+
+.gva-mention-type {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.gva-mention-folder {
+  background: rgba(var(--color-orange-rgb), 0.16);
+  color: var(--text-normal);
+}
+
+.gva-mention-file {
+  background: rgba(var(--color-blue-rgb), 0.16);
+  color: var(--text-normal);
+}
+
+.gva-mention-path {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gva-ref-kind {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.gva-ref-folder {
+  background: rgba(var(--color-orange-rgb), 0.18);
+}
+
+.gva-ref-file {
+  background: rgba(var(--color-blue-rgb), 0.18);
+}
+
+/* Conversation History Panel */
+.gva-history-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gva-history-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gva-history-title {
+  font-weight: 600;
+  font-size: var(--font-ui-medium);
+}
+
+.gva-history-folder-badge {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.gva-history-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gva-history-search {
+  flex: 1;
+  min-height: 36px;
+}
+
+.gva-history-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.gva-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gva-history-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--background-secondary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gva-history-card:hover {
+  background: var(--background-modifier-hover);
+}
+
+.gva-history-card.is-current {
+  border-color: var(--interactive-accent);
+}
+
+.gva-history-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gva-history-card-title {
+  font-weight: 600;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gva-history-del-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.gva-history-del-btn:hover {
+  background: rgba(var(--color-red-rgb), 0.15);
+  color: var(--text-error);
+}
+
+.gva-history-card-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.gva-history-card-preview {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gva-composer-toolbar {
