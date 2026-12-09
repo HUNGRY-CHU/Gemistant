@@ -248,7 +248,6 @@ export class GeminiAssistantView extends ItemView {
     const composer = container.createDiv({ cls: "gva-composer" });
 
     this.mentionPopupEl = composer.createDiv({ cls: "gva-mention-popup" });
-    this.mentionPopupEl.style.display = "none";
 
     const toolbar = composer.createDiv({ cls: "gva-composer-toolbar" });
     const attachBtn = toolbar.createEl("button", {
@@ -281,19 +280,21 @@ export class GeminiAssistantView extends ItemView {
         : t.singleModeLabel,
       attr: { title: t.dualModeToggleTooltip },
     });
-    modeChip.addEventListener("click", async () => {
-      this.plugin.settings.dualModelMode = !this.plugin.settings.dualModelMode;
-      await this.plugin.saveSettings();
-      const curT = this.t();
-      modeChip.setText(
-        this.plugin.settings.dualModelMode
-          ? curT.dualModeOn
-          : curT.singleModeLabel
-      );
-      this.updateHeaderUsage();
+    modeChip.addEventListener("click", () => {
+      void (async () => {
+        this.plugin.settings.dualModelMode = !this.plugin.settings.dualModelMode;
+        await this.plugin.saveSettings();
+        const curT = this.t();
+        modeChip.setText(
+          this.plugin.settings.dualModelMode
+            ? curT.dualModeOn
+            : curT.singleModeLabel
+        );
+        this.updateHeaderUsage();
+      })();
     });
 
-    this.attachmentsEl = composer.createDiv({ cls: "gva-attachments" });
+    this.attachmentsEl = composer.createDiv({ cls: "gva-attachments gva-hidden" });
 
     const inputRow = composer.createDiv({ cls: "gva-input-row" });
     this.inputEl = inputRow.createEl("textarea", {
@@ -487,11 +488,11 @@ export class GeminiAssistantView extends ItemView {
     popup.empty();
 
     if (this.mentionMatches.length === 0) {
-      popup.style.display = "none";
+      popup.removeClass("is-open");
       return;
     }
 
-    popup.style.display = "flex";
+    popup.addClass("is-open");
     const header = popup.createDiv({ cls: "gva-mention-header" });
     header.setText(t.mentionHeader);
 
@@ -543,7 +544,7 @@ export class GeminiAssistantView extends ItemView {
     this.activeMentionRange = null;
     this.mentionActiveIdx = 0;
     if (this.mentionPopupEl) {
-      this.mentionPopupEl.style.display = "none";
+      this.mentionPopupEl.removeClass("is-open");
       this.mentionPopupEl.empty();
     }
   }
@@ -665,10 +666,8 @@ export class GeminiAssistantView extends ItemView {
     searchInput.addEventListener("input", () => {
       this.historySearchQuery = searchInput.value;
       this.renderMessages();
-      const nextSearch = this.messagesEl.querySelector(
-        ".gva-history-search"
-      ) as HTMLInputElement | null;
-      if (nextSearch) {
+      const nextSearch = this.messagesEl.querySelector(".gva-history-search");
+      if (nextSearch instanceof HTMLInputElement) {
         nextSearch.focus();
         nextSearch.setSelectionRange(
           this.historySearchQuery.length,
@@ -735,17 +734,19 @@ export class GeminiAssistantView extends ItemView {
         attr: { "aria-label": t.historyDeleteTitle, title: t.historyDeleteTitle },
         text: "×",
       });
-      delBtn.addEventListener("click", async (e) => {
+      delBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        await deleteConversationFile(this.app, item.filePath);
-        this.historyItems = this.historyItems.filter(
-          (h) => h.filePath !== item.filePath
-        );
-        if (isCurrent) {
-          this.sessionFilePath = "";
-        }
-        new Notice(this.t().historyDeletedNotice);
-        this.renderMessages();
+        void (async () => {
+          await deleteConversationFile(this.app, item.filePath);
+          this.historyItems = this.historyItems.filter(
+            (h) => h.filePath !== item.filePath
+          );
+          if (isCurrent) {
+            this.sessionFilePath = "";
+          }
+          new Notice(this.t().historyDeletedNotice);
+          this.renderMessages();
+        })();
       });
 
       card.createDiv({
@@ -771,9 +772,9 @@ export class GeminiAssistantView extends ItemView {
   // =========================================================
 
   private autoResizeTextarea(): void {
-    this.inputEl.style.height = "auto";
+    this.inputEl.setCssProps({ height: "auto" });
     const nextHeight = Math.min(this.inputEl.scrollHeight, 160);
-    this.inputEl.style.height = `${Math.max(nextHeight, 44)}px`;
+    this.inputEl.setCssProps({ height: `${Math.max(nextHeight, 44)}px` });
   }
 
   private resetConversation(): void {
@@ -815,10 +816,10 @@ export class GeminiAssistantView extends ItemView {
     const t = this.t();
     this.attachmentsEl.empty();
     if (this.attachedRefs.length === 0) {
-      this.attachmentsEl.style.display = "none";
+      this.attachmentsEl.addClass("gva-hidden");
       return;
     }
-    this.attachmentsEl.style.display = "flex";
+    this.attachmentsEl.removeClass("gva-hidden");
 
     for (const ref of this.attachedRefs) {
       const chip = this.attachmentsEl.createDiv({ cls: "gva-attachment-chip" });
@@ -854,11 +855,11 @@ export class GeminiAssistantView extends ItemView {
 
     if (this.messages.length === 0 && !this.isRunning) {
       const empty = el.createDiv({ cls: "gva-empty-state" });
-      empty.createEl("div", {
+      empty.createDiv({
         cls: "gva-empty-title",
         text: t.emptyTitle,
       });
-      empty.createEl("div", {
+      empty.createDiv({
         cls: "gva-empty-desc",
         text: t.emptyDesc,
       });
@@ -1001,10 +1002,12 @@ export class GeminiAssistantView extends ItemView {
         cls: "gva-btn mod-cta",
         text: t.applyAllBtn(pendingOnes.length),
       });
-      applyAllBtn.addEventListener("click", async () => {
-        for (const p of pendingOnes) {
-          await this.handleApplyProposal(p);
-        }
+      applyAllBtn.addEventListener("click", () => {
+        void (async () => {
+          for (const p of pendingOnes) {
+            await this.handleApplyProposal(p);
+          }
+        })();
       });
     }
 

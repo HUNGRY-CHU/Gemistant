@@ -64,12 +64,14 @@ export class GeminiDiffReviewView extends ItemView {
         cls: "gva-btn mod-cta",
         text: t.applyAllPendingBtn(pendingCount),
       });
-      applyAllBtn.addEventListener("click", async () => {
-        for (const p of proposals) {
-          if (p.status === "pending") {
-            await this.plugin.applyProposalFromAnyView(p);
+      applyAllBtn.addEventListener("click", () => {
+        void (async () => {
+          for (const p of proposals) {
+            if (p.status === "pending") {
+              await this.plugin.applyProposalFromAnyView(p);
+            }
           }
-        }
+        })();
       });
     }
 

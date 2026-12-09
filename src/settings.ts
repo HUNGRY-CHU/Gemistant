@@ -350,7 +350,6 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           slider
             .setLimits(2, 15, 1)
             .setValue(this.plugin.settings.maxSubagentSteps)
-            .setDynamicTooltip()
             .onChange(async (value) => {
               this.plugin.settings.maxSubagentSteps = value;
               subStepsSetting.setName(t.subStepsName(value));
@@ -369,7 +368,6 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
         slider
           .setLimits(1, 6, 1)
           .setValue(this.plugin.settings.pruneKeepRecentTurns)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.pruneKeepRecentTurns = value;
             pruneSetting.setName(t.pruneTurnsName(value));
@@ -384,7 +382,6 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
         slider
           .setLimits(50, 500, 50)
           .setValue(this.plugin.settings.maxReadLines)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.maxReadLines = value;
             readLinesSetting.setName(t.readLinesName(value));
@@ -399,7 +396,6 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
         slider
           .setLimits(3, 20, 1)
           .setValue(this.plugin.settings.maxToolSteps)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.maxToolSteps = value;
             maxToolSetting.setName(t.maxToolStepsName(value));
@@ -438,7 +434,6 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
         slider
           .setLimits(0, 1, 0.1)
           .setValue(this.plugin.settings.temperature)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.temperature = value;
             tempSetting.setName(t.temperatureName(value));
@@ -468,10 +463,12 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           new FolderPickerModal(
             this.app,
             t.folderPickerPlaceholder,
-            async (folderPath) => {
-              this.plugin.settings.chatHistoryFolder = folderPath;
-              await this.plugin.saveSettings();
-              this.display();
+            (folderPath) => {
+              void (async () => {
+                this.plugin.settings.chatHistoryFolder = folderPath;
+                await this.plugin.saveSettings();
+                this.display();
+              })();
             }
           ).open();
         })
@@ -489,7 +486,7 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           });
         area.inputEl.rows = 4;
-        area.inputEl.style.width = "100%";
+        area.inputEl.addClass("gva-settings-textarea");
       });
     this.addHelpButton(promptSetting, "customPrompt", t);
   }
