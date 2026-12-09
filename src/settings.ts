@@ -545,6 +545,20 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
     this.addHelpButton(maxToolSetting, "maxToolSteps");
 
     new Setting(containerEl)
+      .setName("수정 제안 시 메인 Diff 탭 자동 열기")
+      .setDesc(
+        "켜면 AI가 수정안을 제안할 때 메인 편집 영역의 넓은 Diff 비교 탭을 자동으로 엽니다. (꺼도 카드의 [크게 보기] 버튼으로 언제든 열 수 있습니다.)"
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.autoOpenDiffInMainTab)
+          .onChange(async (value) => {
+            this.plugin.settings.autoOpenDiffInMainTab = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
       .setName("현재 열린 노트 경로 자동 전달")
       .setDesc("활성 노트의 본문이 아닌 경로 정보만 시스템 프롬프트에 가볍게 포함합니다.")
       .addToggle((toggle) =>

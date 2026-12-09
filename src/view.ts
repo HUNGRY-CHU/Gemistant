@@ -30,7 +30,6 @@ import {
   ToolTrace,
   createEmptyTokenUsage,
 } from "./types";
-import { applyProposal } from "./vaultTools";
 
 export const VIEW_TYPE_GEMINI_ASSISTANT = "gemini-vault-assistant-view";
 
@@ -138,11 +137,16 @@ export class GeminiAssistantView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Gemini 어시스턴트";
+    return "어시스턴트";
   }
 
   getIcon(): string {
     return "sparkles";
+  }
+
+  async onProposalStateUpdated(): Promise<void> {
+    this.renderMessages();
+    await this.persistCurrentSession();
   }
 
   async onOpen(): Promise<void> {
@@ -181,7 +185,7 @@ export class GeminiAssistantView extends ItemView {
     // Header
     const header = container.createDiv({ cls: "gva-header" });
     const titleGroup = header.createDiv({ cls: "gva-header-left" });
-    titleGroup.createSpan({ cls: "gva-title", text: "Gemini 어시스턴트" });
+    titleGroup.createSpan({ cls: "gva-title", text: "어시스턴트" });
     this.usageBadgeEl = titleGroup.createSpan({ cls: "gva-usage-badge" });
 
     const actions = header.createDiv({ cls: "gva-header-actions" });
@@ -600,6 +604,7 @@ export class GeminiAssistantView extends ItemView {
     this.proposals = new Map(
       (loaded.proposals ?? []).map((p) => [p.id, p])
     );
+    this.plugin.setSessionProposals(Array.from(this.proposals.values()));
     this.sessionUsage = loaded.sessionUsage ?? createEmptyTokenUsage();
     this.attachedRefs = [];
     this.showHistoryPanel = false;
@@ -765,6 +770,7 @@ export class GeminiAssistantView extends ItemView {
     this.messages = [];
     this.geminiHistory = [];
     this.proposals.clear();
+    this.plugin.setSessionProposals([]);
     this.attachedRefs = [];
     this.liveStatusText = "";
     this.liveTraces = [];
@@ -782,17 +788,8 @@ export class GeminiAssistantView extends ItemView {
     const { orchestrator, execution } = this.sessionUsage;
     const totalIn = orchestrator.promptTokens + execution.promptTokens;
     const totalOut = orchestrator.outputTokens + execution.outputTokens;
-
-    const modelSummary = this.plugin.settings.dualModelMode
-      ? `O:${this.plugin.settings.orchestratorModel} · E:${this.plugin.settings.executionModel}`
-      : this.plugin.settings.orchestratorModel;
-
-    if (totalIn === 0 && totalOut === 0) {
-      this.usageBadgeEl.setText(modelSummary);
-      return;
-    }
     this.usageBadgeEl.setText(
-      `${modelSummary} | In ${totalIn.toLocaleString()} / Out ${totalOut.toLocaleString()}`
+      `입력 ${totalIn.toLocaleString()} · 출력 ${totalOut.toLocaleString()}`
     );
   }
 
@@ -1060,8 +1057,16 @@ export class GeminiAssistantView extends ItemView {
         card.createDiv({ cls: "gva-error-box", text: proposal.errorMessage });
       }
 
+      const btnRow = card.createDiv({ cls: "gva-proposal-actions" });
+      const expandBtn = btnRow.createEl("button", {
+        cls: "gva-btn",
+        text: "메인 탭에서 크게 보기",
+      });
+      expandBtn.addEventListener("click", () => {
+        void this.plugin.openDiffReviewTab(proposal.id);
+      });
+
       if (proposal.status === "pending") {
-        const btnRow = card.createDiv({ cls: "gva-proposal-actions" });
         const applyBtn = btnRow.createEl("button", {
           cls: "gva-btn mod-cta",
           text: "적용",
@@ -1075,23 +1080,14 @@ export class GeminiAssistantView extends ItemView {
           text: "거절",
         });
         rejectBtn.addEventListener("click", () => {
-          proposal.status = "rejected";
-          this.renderMessages();
-          void this.persistCurrentSession();
+          void this.plugin.rejectProposalFromAnyView(proposal);
         });
       }
     }
   }
 
   private async handleApplyProposal(proposal: EditProposal): Promise<void> {
-    const res = await applyProposal(this.app, proposal);
-    if (res.ok) {
-      new Notice(`적용 완료: ${proposal.path}`);
-    } else {
-      new Notice(`적용 실패: ${res.error}`, 6000);
-    }
-    this.renderMessages();
-    await this.persistCurrentSession();
+    await this.plugin.applyProposalFromAnyView(proposal);
   }
 
   private async openNote(path: string): Promise<void> {
@@ -1198,6 +1194,7 @@ export class GeminiAssistantView extends ItemView {
           },
           onProposalCreated: (proposal) => {
             this.proposals.set(proposal.id, proposal);
+            this.plugin.registerProposal(proposal);
             createdProposalIds.push(proposal.id);
           },
         },
@@ -1231,6 +1228,13 @@ export class GeminiAssistantView extends ItemView {
         usage: result.usage,
         createdAt: Date.now(),
       });
+
+      if (
+        createdProposalIds.length > 0 &&
+        this.plugin.settings.autoOpenDiffInMainTab
+      ) {
+        void this.plugin.openDiffReviewTab(createdProposalIds[0]);
+      }
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       this.messages.push({

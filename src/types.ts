@@ -14,6 +14,7 @@ export interface PluginSettings {
   maxReadLines: number;
   pruneKeepRecentTurns: number;
   includeActiveNoteMeta: boolean;
+  autoOpenDiffInMainTab: boolean;
   chatHistoryFolder: string;
   customSystemPrompt: string;
 }
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   maxReadLines: 200,
   pruneKeepRecentTurns: 2,
   includeActiveNoteMeta: true,
+  autoOpenDiffInMainTab: false,
   chatHistoryFolder: "Gemini Chats",
   customSystemPrompt: "",
 };
