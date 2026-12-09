@@ -1,4 +1,4 @@
-# Gemini Vault Assistant (`GEN_API`)
+# Gemistant (Gemini Vault Assistant)
 
 Obsidian side-view AI assistant powered by the Google Gemini API. Supports **Desktop and Android** (`isDesktopOnly: false`), **Orchestrator + Execution subagent separation**, **token-efficient progressive note reading**, and **pre-edit Diff confirmation**.
 
