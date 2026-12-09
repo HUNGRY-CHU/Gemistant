@@ -4,7 +4,9 @@ Obsidian side-view AI assistant powered by the Google Gemini API. Supports **Des
 
 ## Features
 
-- **Side View Chat (`ItemView`)**: Ask questions about your vault or attach specific notes using `@` picker / active note shortcut.
+- **Side View Chat (`ItemView`)**: Ask questions about your vault or attach specific notes and folders using `@` autocomplete or the active note shortcut.
+- **Conversation History**: Save and resume chats as Markdown files in a configurable vault folder (syncs across Desktop and Mobile).
+- **Korean / English UI**: Switch interface language cleanly between English and Korean in plugin settings.
 - **Orchestrator & Execution Model Separation (Dual-Model Mode)**:
   - **Orchestrator Model**: Plans tasks, searches metadata, and synthesizes final answers.
   - **Execution Model**: Runs isolated Research and Editor subagents on a faster/lower-cost Gemini model to read bulky note sections and draft surgical edits.
@@ -14,7 +16,7 @@ Obsidian side-view AI assistant powered by the Google Gemini API. Supports **Des
   - `read_note`: Reads targeted line ranges (`start_line`–`end_line`).
   - Automatic pruning of older bulky `read_note` / `search_notes` tool outputs across multi-turn conversations.
 - **Safe Pre-Edit Diff Preview**:
-  - Edits are never written silently. `propose_edit` and `propose_create_note` render an LCS Diff card with **Apply** / **Reject** buttons.
+  - Edits are never written silently. `propose_edit` and `propose_create_note` render an LCS Diff card with **Apply** / **Reject** buttons in both the side view and a dedicated **Main Tab Diff Review** view.
   - Atomic updates via `app.vault.process()` with `baseHash` conflict detection.
 
 ## Privacy & External API Notice
@@ -25,7 +27,7 @@ This plugin sends your chat prompts, tool outputs (matched snippets, outlines, o
 
 ### Via BRAT (Recommended for Mobile/Beta Testing)
 1. Install the **BRAT** community plugin in Obsidian (Desktop or Android).
-2. Add this repository URL in BRAT settings and enable **Gemini Vault Assistant**.
+2. Add `https://github.com/HUNGRY-CHU/Gemistant` in BRAT settings and enable **Gemistant**.
 
 ### Manual Installation
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub Release.
