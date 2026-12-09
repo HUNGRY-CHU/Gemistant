@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, TFile, WorkspaceLeaf, moment } from "obsidian";
 import { GeminiDiffReviewView, VIEW_TYPE_DIFF_REVIEW } from "./diffView";
 import { getTranslations } from "./i18n";
 import { GeminiAssistantSettingTab } from "./settings";
@@ -194,8 +194,9 @@ export default class GeminiVaultPlugin extends Plugin {
     if (raw && typeof raw.model === "string" && !raw.orchestratorModel) {
       this.settings.orchestratorModel = raw.model;
     }
-    if (this.settings.language !== "ko" && this.settings.language !== "en") {
-      this.settings.language = "ko";
+    if (!raw || (raw.language !== "ko" && raw.language !== "en")) {
+      const locale = (moment.locale() || "").toLowerCase();
+      this.settings.language = locale.startsWith("ko") ? "ko" : "en";
     }
     this.settings.availableModels = Array.from(
       new Set([

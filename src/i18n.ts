@@ -118,66 +118,42 @@ export interface TranslationSet {
   orchModelSetNotice: (model: string) => string;
   execModelSetNotice: (model: string) => string;
 
-  // Settings
-  settingsHeading: string;
+  // Settings (clean names, zero inline clutter)
   languageSettingName: string;
-  languageSettingDesc: string;
   languageSwitchBtn: string;
   apiKeyName: string;
-  apiKeyDesc: string;
   showBtn: string;
   hideBtn: string;
   syncModelsName: string;
-  syncModelsDesc: string;
   fetchModelsBtn: string;
   fetchingBtn: string;
   restoreDefaultsBtn: string;
   sectionModelRoles: string;
   dualModelName: string;
-  dualModelDesc: string;
   orchModelNameDual: string;
   orchModelNameSingle: string;
-  orchModelDesc: string;
   orchCustomName: string;
-  orchCustomDesc: string;
   execModelName: string;
-  execModelDesc: string;
   execCustomName: string;
-  execCustomDesc: string;
   applyCustomBtn: string;
   orchThinkingName: string;
-  orchThinkingDesc: string;
   execThinkingName: string;
-  execThinkingDesc: string;
-  thinkingOffOrch: string;
-  thinkingOffExec: string;
+  thinkingOff: string;
   thinkingLow: string;
-  thinkingLowRec: string;
-  thinkingMedRec: string;
-  thinkingMed: string;
-  thinkingHighOrch: string;
+  thinkingMedium: string;
   thinkingHigh: string;
-  subStepsName: string;
-  subStepsDesc: (val: number) => string;
+  subStepsName: (val: number) => string;
   sectionTokenControl: string;
-  pruneTurnsName: string;
-  pruneTurnsDesc: (val: number) => string;
-  readLinesName: string;
-  readLinesDesc: (val: number) => string;
-  maxToolStepsName: string;
-  maxToolStepsDesc: (val: number) => string;
+  pruneTurnsName: (val: number) => string;
+  readLinesName: (val: number) => string;
+  maxToolStepsName: (val: number) => string;
   autoOpenDiffName: string;
-  autoOpenDiffDesc: string;
   includeActiveMetaName: string;
-  includeActiveMetaDesc: string;
-  temperatureName: string;
-  temperatureDesc: (val: number) => string;
+  temperatureName: (val: number) => string;
   customPromptName: string;
-  customPromptDesc: string;
   customPromptPlaceholder: string;
   sectionHistoryStore: string;
   historyFolderName: string;
-  historyFolderDesc: string;
   chooseFolderBtn: string;
   folderPickerPlaceholder: string;
   helpBtn: string;
@@ -187,7 +163,6 @@ export interface TranslationSet {
   helpModalDownHeading: string;
   helpModalRecLabel: string;
 
-  modelDescriptions: Record<string, string>;
   optionHelp: Record<string, OptionHelpInfo>;
 }
 
@@ -207,7 +182,7 @@ const KO: TranslationSet = {
   attachActiveBtn: "+ 현재 노트",
   dualModeOn: "듀얼 모델 ON",
   singleModeLabel: "단일 모델",
-  dualModeToggleTooltip: "클릭하여 오케스트레이션/실행 모델 분리 모드 전환",
+  dualModeToggleTooltip: "오케스트레이션/실행 모델 분리 모드 전환",
   notePickerPlaceholder: "첨부할 노트 검색...",
 
   composerPlaceholder:
@@ -306,115 +281,89 @@ const KO: TranslationSet = {
     "Gemini API 키가 설정되지 않았습니다. 플러그인 설정에서 입력해 주세요.",
   modelsFetchEmptyNotice: "사용 가능한 Gemini 모델을 찾지 못했습니다.",
   modelsMergedNotice: (fetched, total) =>
-    `API 모델 ${fetched}개를 불러와 기본 추천 모델과 병합했습니다 (총 ${total}개).`,
-  defaultModelsRestoredNotice:
-    "기본 추천 모델 목록(Carbon, Neon, Hydrogen 등)을 복원했습니다.",
+    `API 모델 ${fetched}개를 불러와 기본 모델과 병합했습니다 (총 ${total}개).`,
+  defaultModelsRestoredNotice: "기본 모델 목록을 복원했습니다.",
   orchModelSetNotice: (model) =>
     `오케스트레이션 모델이 ${model}(으)로 설정되었습니다.`,
   execModelSetNotice: (model) =>
     `실행 모델이 ${model}(으)로 설정되었습니다.`,
 
-  settingsHeading: "Gemistant (Gemini Vault Assistant) 설정",
-  languageSettingName: "인터페이스 언어 (Language)",
-  languageSettingDesc:
-    "플러그인 UI와 모든 옵션 설명을 한국어 또는 영어로 전환합니다. (현재: 한국어)",
+  languageSettingName: "인터페이스 언어 (한국어)",
   languageSwitchBtn: "Switch to English",
   apiKeyName: "Gemini API 키",
-  apiKeyDesc:
-    "Google AI Studio에서 발급받은 API 키입니다. 로컬 data.json에만 저장됩니다.",
   showBtn: "보기",
   hideBtn: "숨기기",
   syncModelsName: "사용 가능 모델 목록 동기화",
-  syncModelsDesc:
-    "API 키로 조회 가능한 모델 목록을 가져와 기본 추천 모델(Carbon, Neon, Hydrogen 등)과 병합합니다.",
   fetchModelsBtn: "목록 불러오기",
   fetchingBtn: "조회 중...",
   restoreDefaultsBtn: "기본 목록 복원",
-  sectionModelRoles: "모델 역할 분리 (오케스트레이션 vs 실행)",
-  dualModelName: "듀얼 모델 모드 (오케스트레이션 / 실행 분리)",
-  dualModelDesc:
-    "켜면 오케스트레이터가 계획을 세우고, 대량 노트 읽기·요약·Diff 패치 작성은 실행 모델(서브에이전트)에 위임합니다.",
-  orchModelNameDual: "오케스트레이션 모델 (계획·판단·종합)",
-  orchModelNameSingle: "기본 모델 (단일 모드)",
-  orchModelDesc:
-    "사용자 대화, 작업 분배, 최종 답변 작성을 담당합니다. Carbon 또는 Neon 같은 상위 모델을 권장합니다.",
+  sectionModelRoles: "모델 역할 분리",
+  dualModelName: "듀얼 모델 모드",
+  orchModelNameDual: "오케스트레이션 모델",
+  orchModelNameSingle: "기본 모델",
   orchCustomName: "오케스트레이션 모델 ID 직접 입력",
-  orchCustomDesc:
-    "목록에 없는 모델 ID를 입력한 뒤 [적용]을 누르면 목록에도 추가됩니다.",
-  execModelName: "실행 모델 (노트 탐색·요약·편집 제안)",
-  execModelDesc:
-    "긴 노트 원문을 읽고 핵심을 추출하거나 Diff 수정안을 생성하는 워커 모델입니다.",
+  execModelName: "실행 모델",
   execCustomName: "실행 모델 ID 직접 입력",
-  execCustomDesc:
-    "목록에 없는 모델 ID를 입력한 뒤 [적용]을 누르면 목록에도 추가됩니다.",
   applyCustomBtn: "적용",
-  orchThinkingName: "오케스트레이션 추론 깊이 (Thinking Level)",
-  orchThinkingDesc: "계획 및 종합 단계의 내부 추론 깊이를 설정합니다.",
-  execThinkingName: "실행 모델 추론 깊이 (Thinking Level)",
-  execThinkingDesc:
-    "실행 워커는 off 또는 low가 속도와 비용 면에서 가장 효율적입니다.",
-  thinkingOffOrch: "off (최소 비용)",
-  thinkingOffExec: "off (최고 속도·최저 비용)",
+  orchThinkingName: "오케스트레이션 추론 깊이",
+  execThinkingName: "실행 모델 추론 깊이",
+  thinkingOff: "off",
   thinkingLow: "low",
-  thinkingLowRec: "low (권장: 균형)",
-  thinkingMedRec: "medium (권장)",
-  thinkingMed: "medium",
-  thinkingHighOrch: "high (복잡한 설계)",
+  thinkingMedium: "medium",
   thinkingHigh: "high",
-  subStepsName: "실행 서브에이전트 최대 단계 수",
-  subStepsDesc: (val) =>
-    `현재값: ${val}단계 (위임 1회당 실행 모델의 최대 도구 호출 횟수)`,
+  subStepsName: (val) => `실행 서브에이전트 최대 단계 수 (${val}단계)`,
   sectionTokenControl: "토큰 절감 및 에이전트 제어",
-  pruneTurnsName: "최근 대화 원문 유지 턴 수",
-  pruneTurnsDesc: (val) =>
-    `현재값: ${val}턴 (오래된 노트 읽기 결과를 자동 축약해 입력 토큰 절감)`,
-  readLinesName: "1회 read_note 최대 줄 수",
-  readLinesDesc: (val) => `현재값: ${val}줄 (노트 1회 읽기 상한)`,
-  maxToolStepsName: "오케스트레이터 최대 호출 단계",
-  maxToolStepsDesc: (val) =>
-    `현재값: ${val}단계 (질문 1회당 최대 반복 한도)`,
+  pruneTurnsName: (val) => `최근 대화 원문 유지 턴 수 (${val}턴)`,
+  readLinesName: (val) => `1회 read_note 최대 줄 수 (${val}줄)`,
+  maxToolStepsName: (val) => `오케스트레이터 최대 호출 단계 (${val}단계)`,
   autoOpenDiffName: "수정 제안 시 메인 Diff 탭 자동 열기",
-  autoOpenDiffDesc:
-    "켜면 AI가 수정안을 제안할 때 메인 편집 영역의 넓은 Diff 비교 탭을 자동으로 엽니다. (꺼도 카드의 버튼으로 언제든 열 수 있습니다.)",
   includeActiveMetaName: "현재 열린 노트 경로 자동 전달",
-  includeActiveMetaDesc:
-    "활성 노트의 본문이 아닌 경로 정보만 시스템 프롬프트에 가볍게 포함합니다.",
-  temperatureName: "Temperature",
-  temperatureDesc: (val) =>
-    `현재값: ${val} (낮을수록 정확·일관, 높을수록 창의적)`,
-  customPromptName: "사용자 추가 지침 (System Prompt)",
-  customPromptDesc:
-    "노트 작성 스타일, 태그 규칙 등 어시스턴트가 항상 따를 규칙을 입력하세요.",
+  temperatureName: (val) => `Temperature (${val})`,
+  customPromptName: "사용자 추가 지침",
   customPromptPlaceholder:
     "예: 새 노트를 만들 때는 항상 created 날짜와 tags 프론트매터를 포함해줘.",
   sectionHistoryStore: "대화 기록 저장소",
   historyFolderName: "대화 기록 저장 폴더",
-  historyFolderDesc:
-    "대화 목록을 볼트 내에 .md 파일로 자동 저장할 폴더 경로입니다 (예: Gemini Chats).",
   chooseFolderBtn: "폴더 선택",
   folderPickerPlaceholder: "대화 기록을 저장할 폴더 선택...",
   helpBtn: "설명",
   helpTooltip: (title) => `${title} 자세히 보기`,
   helpModalRoleHeading: "무슨 역할을 하나요?",
-  helpModalUpHeading: "값을 올리면 (↑)",
-  helpModalDownHeading: "값을 낮추면 (↓)",
-  helpModalRecLabel: "추천 설정: ",
+  helpModalUpHeading: "값을 올리면 / 켜면 (↑)",
+  helpModalDownHeading: "값을 낮추면 / 끄면 (↓)",
+  helpModalRecLabel: "추천: ",
 
-  modelDescriptions: {
-    "gemini-4-carbon": "최고 추론 성능 (오케스트레이션 추천)",
-    "gemini-4-neon": "고지능 · 고속 작업 (고급 오케스트레이션/실행)",
-    "gemini-4-hydrogen": "고효율 · 저비용 (실행 모델 추천)",
-    "gemini-3.8-flash": "범용 빠른 에이전트",
-    "gemini-3.1-pro": "고성능 추론 (이전 세대)",
-    "gemini-2.5-pro": "안정형 추론 (레거시)",
-    "gemini-2.5-flash": "경량 빠른 모델 (레거시)",
-  },
   optionHelp: {
+    language: {
+      title: "인터페이스 언어",
+      role: "플러그인 UI(사이드 뷰, Diff 비교 탭)와 모든 설정·설명 문구의 언어를 한국어와 영어 사이에서 전환합니다.",
+      increaseEffect: ["한국어 ↔ English 버튼 클릭 시 열려 있는 뷰가 즉시 전환됩니다."],
+      decreaseEffect: ["설정은 로컬에 저장되어 다음 실행 시에도 유지됩니다."],
+      recommended: "사용 환경에 맞춰 선택 (초기값은 옵시디언 언어 자동 감지)",
+    },
+    apiKey: {
+      title: "Gemini API 키",
+      role: "Google AI Studio에서 발급받은 API 키를 입력합니다. 키는 기기 내 플러그인 data.json에만 저장되며 Google Gemini API로 직접 요청을 보냅니다.",
+      increaseEffect: ["[보기] 버튼으로 입력된 키 문자열을 확인할 수 있습니다."],
+      decreaseEffect: ["API 키가 비어 있으면 대화 요청을 보낼 수 없습니다."],
+      recommended: "Google AI Studio에서 발급한 유효한 API 키 입력",
+    },
+    syncModels: {
+      title: "사용 가능 모델 목록 동기화",
+      role: "입력한 API 키로 현재 호출 가능한 Gemini 모델 목록을 조회해 기본 목록(gemini-4-carbon, gemini-4-neon, gemini-4-hydrogen 등)과 병합합니다.",
+      increaseEffect: [
+        "[목록 불러오기]: 계정에서 사용 가능한 신규/미리보기 모델을 자동으로 드롭다운에 추가합니다.",
+      ],
+      decreaseEffect: [
+        "[기본 목록 복원]: 드롭다운 목록을 기본 모델 목록으로 초기화합니다.",
+      ],
+      recommended: "신규 모델이 출시되었거나 목록을 새로고침하고 싶을 때 사용",
+    },
     dualModel: {
       title: "듀얼 모델 모드 (오케스트레이션 / 실행 분리)",
-      role: "작업을 두 역할로 나눕니다. 오케스트레이션 모델(고지능)이 계획을 세우고 대화를 종합하며, 대량 노트 읽기·요약·Diff 패치 생성은 실행 모델(고속·저비용)에 위임합니다.",
+      role: "작업을 두 역할로 나눕니다. 오케스트레이션 모델이 계획을 세우고 대화를 종합하며, 대량 노트 읽기·요약·Diff 패치 생성은 실행 모델(서브에이전트)에 위임합니다.",
       increaseEffect: [
-        "ON: 긴 노트 본문이 오케스트레이터 대화 기록에 쌓이지 않아 멀티턴 비용을 크게 줄일 수 있습니다.",
+        "ON: 긴 노트 본문이 오케스트레이터 대화 기록에 쌓이지 않아 멀티턴 토큰 비용을 크게 줄일 수 있습니다.",
         "ON: 상위 추론 모델(Carbon/Neon)을 오케스트레이터로 두고 실행은 경량 모델(Hydrogen/Flash)로 분리할 수 있습니다.",
       ],
       decreaseEffect: [
@@ -423,10 +372,10 @@ const KO: TranslationSet = {
       recommended: "ON (노트 여러 개를 읽거나 편집하는 일반 작업에 권장)",
     },
     models: {
-      title: "오케스트레이션 모델 vs 실행 모델 선택",
-      role: "오케스트레이션 모델은 작업 분배와 최종 판단을 담당하고, 실행 모델은 서브에이전트로서 실제 노트를 읽고 수정 패치를 만듭니다.",
+      title: "오케스트레이션 모델 vs 실행 모델",
+      role: "오케스트레이션 모델은 사용자 대화, 작업 분배, 최종 판단을 담당하고, 실행 모델은 서브에이전트로서 실제 노트를 읽고 수정 패치를 작성합니다.",
       increaseEffect: [
-        "더 높은 성능 모델(예: gemini-4-carbon, gemini-4-neon)을 오케스트레이션에 두면 복합 지시 이해력, 노트 간 연결 분석, 정확한 위임 판단력이 올라갑니다.",
+        "더 높은 성능 모델(예: gemini-4-carbon, gemini-4-neon)을 오케스트레이션에 두면 복합 지시 이해력, 노트 간 연결 분석, 위임 판단력이 올라갑니다.",
         "실행 모델도 높은 모델을 쓰면 복잡한 편집 정확도가 올라가지만 토큰 단가가 높아집니다.",
       ],
       decreaseEffect: [
@@ -434,6 +383,13 @@ const KO: TranslationSet = {
       ],
       recommended:
         "오케스트레이션: gemini-4-carbon (또는 gemini-4-neon) / 실행: gemini-4-hydrogen (또는 gemini-3.8-flash)",
+    },
+    customModelId: {
+      title: "모델 ID 직접 입력",
+      role: "드롭다운에 아직 없는 특정 모델 ID나 최신 미리보기 ID를 직접 입력해 선택하고 드롭다운 목록에도 추가합니다.",
+      increaseEffect: ["입력 후 [적용] 버튼을 누르면 즉시 해당 모델이 선택되고 목록에 저장됩니다."],
+      decreaseEffect: ["잘못된 모델 ID를 입력하면 API 호출 시 404 오류가 발생할 수 있습니다."],
+      recommended: "드롭다운에 없는 특정 버전을 지정할 때만 사용",
     },
     thinkingLevel: {
       title: "추론 깊이 (Thinking Level)",
@@ -452,24 +408,24 @@ const KO: TranslationSet = {
       title: "실행 서브에이전트 최대 단계 수",
       role: "오케스트레이터가 연구(delegate_research)나 편집(delegate_edit)을 한 번 위임했을 때, 실행 모델이 도구를 연속 호출할 수 있는 최대 횟수입니다.",
       increaseEffect: [
-        "값을 올리면(예: 10~15): 긴 노트를 여러 구간으로 나눠 끝까지 읽거나, 편집 패치 매칭 오류를 스스로 여러 번 재시도해 성공률이 높아집니다.",
+        "값을 올리면(10~15): 긴 노트를 여러 구간으로 나눠 끝까지 읽거나, 편집 패치 매칭 오류를 스스로 여러 번 재시도해 성공률이 높아집니다.",
         "단점: 실행 모델이 길을 헤맬 경우 API 호출 수와 토큰 소모가 늘어납니다.",
       ],
       decreaseEffect: [
-        "값을 낮추면(예: 2~4): 실행 모델의 작업 시간과 비용 상한을 타이트하게 제한합니다.",
+        "값을 낮추면(2~4): 실행 모델의 작업 시간과 비용 상한을 타이트하게 제한합니다.",
         "단점: 노트가 길거나 수정할 곳이 많으면 작업을 끝내기 전에 중단될 수 있습니다.",
       ],
       recommended: "6 ~ 8단계 (긴 노트 위주면 10~12단계)",
     },
     pruneKeepRecentTurns: {
       title: "최근 대화 원문 유지 턴 수",
-      role: "대화가 길어질 때, 지정한 최근 N턴보다 오래된 read_note / search_notes 결과 원문을 다음 API 요청에서 짧은 요약 표시로 자동 치환합니다. (UI 화면의 대화 내용은 그대로 남습니다.)",
+      role: "대화가 길어질 때, 지정한 최근 N턴보다 오래된 read_note / search_notes 결과 원문을 다음 API 요청에서 짧은 요약 표시로 자동 치환합니다. (화면의 대화 내용은 그대로 남습니다.)",
       increaseEffect: [
-        "값을 올리면(예: 4~6): 이전 턴에 읽었던 노트 본문을 오래 기억하므로 같은 노트를 다시 읽는 횟수가 줄어듭니다.",
+        "값을 올리면(4~6): 이전 턴에 읽었던 노트 본문을 오래 기억하므로 같은 노트를 다시 읽는 횟수가 줄어듭니다.",
         "단점: 대화가 이어질수록 매 턴 전송되는 입력 토큰이 크게 불어납니다.",
       ],
       decreaseEffect: [
-        "값을 낮추면(예: 1~2): 과거에 읽은 노트 본문을 즉시 덜어내어 멀티턴 대화의 입력 토큰 비용을 대폭 절감합니다.",
+        "값을 낮추면(1~2): 과거에 읽은 노트 본문을 즉시 덜어내어 멀티턴 대화의 입력 토큰 비용을 대폭 절감합니다.",
         "단점: 아주 예전 턴에서 읽었던 세부 문장이 다시 필요해지면 AI가 read_note를 한 번 더 호출할 수 있습니다.",
       ],
       recommended: "2턴 (비용 절약 최우선 시 1턴)",
@@ -478,11 +434,11 @@ const KO: TranslationSet = {
       title: "1회 read_note 최대 줄 수",
       role: "AI가 read_note 도구로 노트를 읽을 때 한 번의 호출로 가져올 수 있는 최대 줄 수 상한입니다.",
       increaseEffect: [
-        "값을 올리면(예: 350~500): 긴 노트를 한두 번 만에 통째로 읽을 수 있어 도구 호출 왕복 횟수와 대기 시간이 줄어듭니다.",
+        "값을 올리면(350~500): 긴 노트를 한두 번 만에 통째로 읽을 수 있어 도구 호출 왕복 횟수와 대기 시간이 줄어듭니다.",
         "단점: 필요 없는 부분까지 함께 읽어 불필요한 입력 토큰이 늘어날 수 있습니다.",
       ],
       decreaseEffect: [
-        "값을 낮추면(예: 50~150): get_note_outline으로 헤딩을 확인한 뒤 필요한 구간만 정밀하게 읽도록 강제해 토큰을 절약합니다.",
+        "값을 낮추면(50~150): get_note_outline으로 헤딩을 확인한 뒤 필요한 구간만 정밀하게 읽도록 강제해 토큰을 절약합니다.",
         "단점: 노트 전체를 훑어야 할 때 여러 번 나눠 읽어야 하므로 단계 수가 늘어납니다.",
       ],
       recommended: "200줄 (긴 문서 요약 위주면 300~400줄)",
@@ -491,14 +447,36 @@ const KO: TranslationSet = {
       title: "오케스트레이터 최대 호출 단계",
       role: "사용자 질문 1회당 오케스트레이션 모델이 도구 호출/위임을 반복할 수 있는 최대 횟수(안전장치)입니다.",
       increaseEffect: [
-        "값을 올리면(예: 15~20): 여러 노트를 차례대로 검색·조사하고 여러 노트에 걸친 수정안을 만드는 복합 작업을 끝까지 마칠 수 있습니다.",
+        "값을 올리면(15~20): 여러 노트를 차례대로 검색·조사하고 여러 노트에 걸친 수정안을 만드는 복합 작업을 끝까지 마칠 수 있습니다.",
         "단점: 작업이 길어질 때 API 비용 상한이 커집니다.",
       ],
       decreaseEffect: [
-        "값을 낮추면(예: 3~6): 예상치 못한 반복 호출이나 과도한 비용 발생을 빠르게 차단합니다.",
-        "단점: 복합 작업 도중 '최대 도구 호출 횟수에 도달했습니다' 메시지와 함께 멈출 수 있습니다.",
+        "값을 낮추면(3~6): 예상치 못한 반복 호출이나 과도한 비용 발생을 빠르게 차단합니다.",
+        "단점: 복합 작업 도중 최대 단계 제한에 걸려 멈출 수 있습니다.",
       ],
       recommended: "10단계 (복합 리팩토링 작업이 많다면 12~15단계)",
+    },
+    autoOpenDiff: {
+      title: "수정 제안 시 메인 Diff 탭 자동 열기",
+      role: "AI가 노트 수정안(Diff)을 생성했을 때, 사이드 뷰 카드에 표시하는 동시에 메인 편집 영역의 넓은 Diff 비교 탭을 자동으로 열지 결정합니다.",
+      increaseEffect: [
+        "ON: 수정 제안이 생기면 즉시 넓은 메인 탭이 열려 데스크톱/모바일에서 바로 크게 검토할 수 있습니다.",
+      ],
+      decreaseEffect: [
+        "OFF: 현재 보던 노트를 가리지 않고 사이드 뷰에만 카드를 띄웁니다. 필요할 때 카드의 [메인 탭에서 크게 보기] 버튼으로 열 수 있습니다.",
+      ],
+      recommended: "OFF (필요할 때 버튼으로 열기), 편집 위주 작업 시 ON",
+    },
+    includeActiveMeta: {
+      title: "현재 열린 노트 경로 자동 전달",
+      role: "질문을 보낼 때 현재 편집기에 열려 있는 노트의 파일 경로만 시스템 프롬프트에 가볍게 포함합니다. (노트 본문 전체를 무조건 보내지는 않습니다.)",
+      increaseEffect: [
+        "ON: '이 노트 요약해줘'처럼 경로를 말하지 않아도 AI가 현재 노트를 바로 찾아 읽을 수 있습니다.",
+      ],
+      decreaseEffect: [
+        "OFF: 매번 명시적으로 첨부하거나 검색한 노트만 참조하도록 완전히 격리합니다.",
+      ],
+      recommended: "ON",
     },
     temperature: {
       title: "Temperature (창의성 / 무작위성)",
@@ -515,36 +493,47 @@ const KO: TranslationSet = {
     },
     chatHistoryFolder: {
       title: "대화 기록 저장 폴더",
-      role: "AI와 나눈 대화 내역과 세션 상태를 보관함(Vault) 내 마크다운(.md) 파일로 자동 저장할 폴더입니다. 이 폴더를 지정해 두면 사이드 뷰의 [대화 목록]에서 이전 대화를 다시 불러오거나 이어서 대화할 수 있습니다.",
+      role: "AI와 나눈 대화 내역과 세션 상태를 보관함(Vault) 내 마크다운(.md) 파일로 자동 저장할 폴더입니다. 사이드 뷰의 [대화 목록]에서 이전 대화를 다시 불러오거나 이어서 대화할 수 있습니다.",
       increaseEffect: [
-        "보관함 내 폴더에 저장되므로 옵시디언 Sync, Google Drive, Syncthing 등으로 데스크톱과 안드로이드 간 대화 내역을 그대로 동기화할 수 있습니다.",
-        "이 폴더에 저장된 대화 로그는 일반 search_notes / list_files 검색 대상에서 자동 제외되어 AI가 대화 기록을 일반 노트로 착각하지 않습니다.",
+        "보관함 내 폴더에 저장되므로 옵시디언 Sync, Drive, Syncthing 등으로 데스크톱과 안드로이드 간 대화 내역을 그대로 동기화할 수 있습니다.",
+        "이 폴더의 대화 파일은 일반 search_notes / list_files 검색 대상에서 자동 제외되어 AI가 대화 기록을 일반 노트로 착각하지 않습니다.",
       ],
       decreaseEffect: [
-        "폴더 경로를 바꾸면 이후 새 대화부터 변경된 폴더에 저장됩니다. 기존 대화 파일을 새 폴더로 옮기면 대화 목록에 바로 다시 나타납니다.",
+        "경로를 바꾸면 이후 새 대화부터 변경된 폴더에 저장됩니다. 기존 대화 파일을 새 폴더로 옮기면 대화 목록에 다시 나타납니다.",
       ],
       recommended: "Gemini Chats (또는 _AI/Chats 처럼 별도 관리 폴더)",
+    },
+    customPrompt: {
+      title: "사용자 추가 지침 (System Prompt)",
+      role: "어시스턴트가 모든 대화와 노트 편집에서 항상 따라야 할 개인 규칙(작성 스타일, 태그 규칙, 프론트매터 형식 등)을 지정합니다.",
+      increaseEffect: [
+        "구체적인 규칙을 적어두면 매번 프롬프트에 반복 입력하지 않아도 일관된 형식으로 노트를 작성·수정합니다.",
+      ],
+      decreaseEffect: [
+        "지침이 너무 길면 매 요청마다 시스템 프롬프트 입력 토큰이 그만큼 늘어납니다. 핵심 규칙만 간결하게 적는 것이 좋습니다.",
+      ],
+      recommended: "꼭 필요한 스타일/프론트매터 규칙만 2~4줄 이내로 작성",
     },
   },
 };
 
 const EN: TranslationSet = {
   assistantTitle: "Assistant",
-  diffTabTitle: "Diff Review",
-  openAssistantCmd: "Open Assistant side view",
-  askCurrentNoteCmd: "Ask Assistant about current note",
-  openDiffTabCmd: "Open Diff Review tab",
+  diffTabTitle: "Diff review",
+  openAssistantCmd: "Open assistant side view",
+  askCurrentNoteCmd: "Ask assistant about current note",
+  openDiffTabCmd: "Open diff review tab",
 
   headerUsage: (inTokens, outTokens) =>
     `In ${inTokens.toLocaleString()} · Out ${outTokens.toLocaleString()}`,
   historyBtnLabel: "Conversations",
-  newChatBtnLabel: "New Chat",
+  newChatBtnLabel: "New chat",
   settingsBtnLabel: "Settings",
-  attachNoteBtn: "+ Attach Note",
-  attachActiveBtn: "+ Active Note",
-  dualModeOn: "Dual Model ON",
-  singleModeLabel: "Single Model",
-  dualModeToggleTooltip: "Toggle Orchestrator / Execution model separation",
+  attachNoteBtn: "+ Attach note",
+  attachActiveBtn: "+ Active note",
+  dualModeOn: "Dual model ON",
+  singleModeLabel: "Single model",
+  dualModeToggleTooltip: "Toggle orchestrator / execution model separation",
   notePickerPlaceholder: "Search notes to attach...",
 
   composerPlaceholder:
@@ -558,16 +547,16 @@ const EN: TranslationSet = {
   refFolderBadge: "Folder",
   refFileBadge: "Note",
 
-  emptyTitle: "Vault AI Assistant",
+  emptyTitle: "Vault AI assistant",
   emptyDesc:
-    "Type @ to reference specific notes or folders. Proposed edits are shown as reviewable Diffs and only saved after you approve them.",
+    "Type @ to reference specific notes or folders. Proposed edits appear as reviewable diffs and are only saved after you approve them.",
   starterPrompts: [
     "Summarize the key points of the active note",
     "Suggest typo and clarity improvements for the active note",
     "Find related recent notes and suggest links to connect them",
   ],
 
-  toolTracesSummary: (count) => `Tool Activity (${count})`,
+  toolTracesSummary: (count) => `Tool activity (${count})`,
   actorOrch: "[Orch]",
   actorExecResearch: "[Exec:Research]",
   actorExecEditor: "[Exec:Editor]",
@@ -595,28 +584,28 @@ const EN: TranslationSet = {
   roleResearchLabel: "Research",
   roleEditorLabel: "Editor",
 
-  badgeCreate: "New Note",
+  badgeCreate: "New note",
   badgeEdit: "Edit",
   statusPending: "Pending",
   statusApplied: "Applied",
   statusRejected: "Rejected",
   statusConflict: "Conflict",
-  applyAllBtn: (count) => `Apply All (${count})`,
-  applyAllPendingBtn: (count) => `Apply All Pending (${count})`,
-  openInMainTabBtn: "Open in Main Tab",
-  openNoteBtn: "Open Note",
+  applyAllBtn: (count) => `Apply all (${count})`,
+  applyAllPendingBtn: (count) => `Apply all pending (${count})`,
+  openInMainTabBtn: "Open in main tab",
+  openNoteBtn: "Open note",
   applyBtn: "Apply",
   rejectBtn: "Reject",
-  diffTabHeading: "Note Edit Diff Review",
+  diffTabHeading: "Note edit diff review",
   diffTabEmptyCount: "No pending edit proposals.",
   diffTabCount: (total, pending) => `${total} total · ${pending} pending`,
   diffTabEmptyDesc:
     "When the side-view assistant proposes edits, you can review and apply them here in a wider view.",
 
-  historyTitle: "Saved Conversations",
+  historyTitle: "Saved conversations",
   historyFolderLabel: (folder) => `Folder: ${folder}`,
   historySearchPlaceholder: "Search conversations...",
-  historyNewChatBtn: "+ New Chat",
+  historyNewChatBtn: "+ New chat",
   historyLoading: "Loading conversations...",
   historyNoMatch: "No conversations match your search.",
   historyEmpty: (folder) =>
@@ -624,13 +613,14 @@ const EN: TranslationSet = {
   historyCurrentBadge: "Current",
   historyDeleteTitle: "Delete",
   historyMeta: (time, count) => `${time} · ${count} messages`,
-  historyDefaultTitle: "New Chat",
-  historyBusyNotice: "Please wait for the current response to finish before switching chats.",
+  historyDefaultTitle: "New chat",
+  historyBusyNotice:
+    "Please wait for the current response to finish before switching chats.",
   historyLoadError: "Failed to load conversation file.",
-  historyDeletedNotice: "Conversation moved to Trash.",
+  historyDeletedNotice: "Conversation moved to trash.",
 
   noActiveNoteNotice: "No note is currently open.",
-  enterApiKeyNotice: "Please enter your Gemini API key in Settings first.",
+  enterApiKeyNotice: "Please enter your Gemini API key in settings first.",
   appliedNotice: (path) => `Applied changes to ${path}`,
   applyFailedNotice: (error) => `Failed to apply: ${error}`,
   fileNotFoundNotice: (path) => `File not found: ${path}`,
@@ -643,112 +633,85 @@ const EN: TranslationSet = {
     "Gemini API key is not configured. Please add it in plugin settings.",
   modelsFetchEmptyNotice: "No available Gemini models were found.",
   modelsMergedNotice: (fetched, total) =>
-    `Fetched ${fetched} models from the API and merged with built-in presets (${total} total).`,
-  defaultModelsRestoredNotice:
-    "Restored built-in recommended models (Carbon, Neon, Hydrogen, etc.).",
+    `Fetched ${fetched} models from the API and merged with presets (${total} total).`,
+  defaultModelsRestoredNotice: "Restored default model list.",
   orchModelSetNotice: (model) => `Orchestrator model set to ${model}.`,
   execModelSetNotice: (model) => `Execution model set to ${model}.`,
 
-  settingsHeading: "Gemistant (Gemini Vault Assistant) Settings",
-  languageSettingName: "Interface Language",
-  languageSettingDesc:
-    "Switch the plugin UI and all option descriptions between English and Korean. (Current: English)",
+  languageSettingName: "Interface language (English)",
   languageSwitchBtn: "한국어로 전환",
-  apiKeyName: "Gemini API Key",
-  apiKeyDesc:
-    "Your Google AI Studio API key. Stored locally in data.json only.",
+  apiKeyName: "Gemini API key",
   showBtn: "Show",
   hideBtn: "Hide",
-  syncModelsName: "Sync Available Models",
-  syncModelsDesc:
-    "Fetch models enabled for your API key and merge them with built-in presets (Carbon, Neon, Hydrogen, etc.).",
-  fetchModelsBtn: "Fetch Models",
+  syncModelsName: "Sync available models",
+  fetchModelsBtn: "Fetch models",
   fetchingBtn: "Fetching...",
-  restoreDefaultsBtn: "Restore Defaults",
-  sectionModelRoles: "Model Role Separation (Orchestration vs Execution)",
-  dualModelName: "Dual-Model Mode (Orchestrator / Execution Split)",
-  dualModelDesc:
-    "When enabled, the Orchestrator plans and synthesizes answers while delegating bulky note reading and Diff patch drafting to a faster Execution subagent.",
-  orchModelNameDual: "Orchestrator Model (Planning & Synthesis)",
-  orchModelNameSingle: "Primary Model (Single-Model Mode)",
-  orchModelDesc:
-    "Handles conversation, task delegation, and final answers. Higher-reasoning models like Carbon or Neon are recommended.",
-  orchCustomName: "Custom Orchestrator Model ID",
-  orchCustomDesc:
-    "Enter any model ID not listed above and click Apply to select and add it to the dropdown.",
-  execModelName: "Execution Model (Reading, Summarizing & Patching)",
-  execModelDesc:
-    "Worker model used by subagents to read long notes and draft surgical Diff edits.",
-  execCustomName: "Custom Execution Model ID",
-  execCustomDesc:
-    "Enter any model ID not listed above and click Apply to select and add it to the dropdown.",
+  restoreDefaultsBtn: "Restore defaults",
+  sectionModelRoles: "Model roles",
+  dualModelName: "Dual-model mode",
+  orchModelNameDual: "Orchestrator model",
+  orchModelNameSingle: "Primary model",
+  orchCustomName: "Custom orchestrator model ID",
+  execModelName: "Execution model",
+  execCustomName: "Custom execution model ID",
   applyCustomBtn: "Apply",
-  orchThinkingName: "Orchestrator Thinking Level",
-  orchThinkingDesc: "Controls reasoning depth during planning and synthesis.",
-  execThinkingName: "Execution Thinking Level",
-  execThinkingDesc:
-    "Using off or low for execution workers keeps latency and cost low.",
-  thinkingOffOrch: "off (Lowest cost)",
-  thinkingOffExec: "off (Fastest & lowest cost)",
+  orchThinkingName: "Orchestrator thinking level",
+  execThinkingName: "Execution thinking level",
+  thinkingOff: "off",
   thinkingLow: "low",
-  thinkingLowRec: "low (Recommended balance)",
-  thinkingMedRec: "medium (Recommended)",
-  thinkingMed: "medium",
-  thinkingHighOrch: "high (Complex planning)",
+  thinkingMedium: "medium",
   thinkingHigh: "high",
-  subStepsName: "Max Execution Subagent Steps",
-  subStepsDesc: (val) =>
-    `Current: ${val} steps (max tool calls per delegated subagent task)`,
-  sectionTokenControl: "Token Savings & Agent Controls",
-  pruneTurnsName: "Keep Recent Turns Unpruned",
-  pruneTurnsDesc: (val) =>
-    `Current: ${val} turns (older read_note/search_notes payloads are summarized before sending to API)`,
-  readLinesName: "Max Lines per read_note Call",
-  readLinesDesc: (val) =>
-    `Current: ${val} lines (upper limit per single read_note call)`,
-  maxToolStepsName: "Max Orchestrator Steps",
-  maxToolStepsDesc: (val) =>
-    `Current: ${val} steps (safety limit per user message)`,
-  autoOpenDiffName: "Auto-Open Main Diff Tab on Proposals",
-  autoOpenDiffDesc:
-    "Automatically opens the wider Diff Review tab in the main workspace whenever the AI proposes edits. (You can always open it manually from any proposal card.)",
-  includeActiveMetaName: "Include Active Note Path Automatically",
-  includeActiveMetaDesc:
-    "Sends only the active note's file path (not its body) in the system prompt.",
-  temperatureName: "Temperature",
-  temperatureDesc: (val) =>
-    `Current: ${val} (lower = more accurate & deterministic, higher = more creative)`,
-  customPromptName: "Custom Instructions (System Prompt)",
-  customPromptDesc:
-    "Add persistent rules for note formatting, frontmatter conventions, or writing style.",
+  subStepsName: (val) => `Max execution subagent steps (${val})`,
+  sectionTokenControl: "Token savings and agent controls",
+  pruneTurnsName: (val) => `Keep recent turns unpruned (${val})`,
+  readLinesName: (val) => `Max lines per read_note (${val})`,
+  maxToolStepsName: (val) => `Max orchestrator steps (${val})`,
+  autoOpenDiffName: "Auto-open main diff tab on proposals",
+  includeActiveMetaName: "Include active note path automatically",
+  temperatureName: (val) => `Temperature (${val})`,
+  customPromptName: "Custom instructions",
   customPromptPlaceholder:
     "e.g., Always include created date and tags frontmatter when creating new notes.",
-  sectionHistoryStore: "Conversation History Storage",
-  historyFolderName: "Conversation History Folder",
-  historyFolderDesc:
-    "Vault folder where conversations are saved as .md files (e.g., Gemini Chats).",
-  chooseFolderBtn: "Choose Folder",
+  sectionHistoryStore: "Conversation storage",
+  historyFolderName: "Conversation history folder",
+  chooseFolderBtn: "Choose folder",
   folderPickerPlaceholder: "Select a folder for saved conversations...",
   helpBtn: "Explain",
   helpTooltip: (title) => `Learn more about ${title}`,
   helpModalRoleHeading: "What does this do?",
-  helpModalUpHeading: "When raised (↑)",
-  helpModalDownHeading: "When lowered (↓)",
+  helpModalUpHeading: "When raised / enabled (↑)",
+  helpModalDownHeading: "When lowered / disabled (↓)",
   helpModalRecLabel: "Recommended: ",
 
-  modelDescriptions: {
-    "gemini-4-carbon": "Flagship reasoning (Best for Orchestrator)",
-    "gemini-4-neon": "High-intelligence fast agent",
-    "gemini-4-hydrogen": "Fast & cost-efficient (Best for Execution)",
-    "gemini-3.8-flash": "General fast agent",
-    "gemini-3.1-pro": "High reasoning (Prev gen)",
-    "gemini-2.5-pro": "Stable reasoning (Legacy)",
-    "gemini-2.5-flash": "Lightweight fast model (Legacy)",
-  },
   optionHelp: {
+    language: {
+      title: "Interface language",
+      role: "Switches the plugin UI (side view, diff review tab) and all option labels and help explanations between English and Korean.",
+      increaseEffect: ["Clicking the switch button updates all open plugin views immediately."],
+      decreaseEffect: ["Your choice is saved locally across restarts."],
+      recommended: "Choose your preferred language (auto-detected on first launch)",
+    },
+    apiKey: {
+      title: "Gemini API key",
+      role: "Your Google AI Studio API key. It is stored locally in data.json only and sent directly to Google's Gemini API.",
+      increaseEffect: ["Use the Show button to inspect the entered key."],
+      decreaseEffect: ["Requests cannot be sent while the key is empty."],
+      recommended: "Enter a valid Google AI Studio API key",
+    },
+    syncModels: {
+      title: "Sync available models",
+      role: "Queries the Gemini API for models enabled on your key and merges them with built-in presets (gemini-4-carbon, gemini-4-neon, gemini-4-hydrogen, etc.).",
+      increaseEffect: [
+        "Fetch models: Adds newly released or preview models available to your key into the dropdowns.",
+      ],
+      decreaseEffect: [
+        "Restore defaults: Resets the dropdown list back to the built-in presets.",
+      ],
+      recommended: "Use when new models launch or to refresh available models",
+    },
     dualModel: {
-      title: "Dual-Model Mode (Orchestrator / Execution Split)",
-      role: "Splits work across two models: a high-reasoning Orchestrator plans tasks and synthesizes answers, while a faster, lower-cost Execution subagent handles bulky note reading and surgical Diff drafting.",
+      title: "Dual-model mode (orchestrator / execution split)",
+      role: "Splits work across two roles: a high-reasoning Orchestrator plans tasks and synthesizes answers, while a faster, lower-cost Execution subagent reads bulky notes and drafts surgical diff patches.",
       increaseEffect: [
         "ON: Raw note contents stay inside short-lived subagent runs instead of piling up in the main conversation history, cutting multi-turn token costs.",
         "ON: Lets you pair a flagship model (Carbon/Neon) for planning with an efficient model (Hydrogen/Flash) for heavy lifting.",
@@ -756,11 +719,11 @@ const EN: TranslationSet = {
       decreaseEffect: [
         "OFF: A single model handles search, reading, and editing directly. Can be slightly faster for simple one-shot questions.",
       ],
-      recommended: "ON (Best for multi-note research and editing workflows)",
+      recommended: "ON (best for multi-note research and editing workflows)",
     },
     models: {
-      title: "Orchestrator vs Execution Model Selection",
-      role: "The Orchestrator coordinates tasks and communicates with you; the Execution model acts as a worker subagent that reads notes and generates edit patches.",
+      title: "Orchestrator vs execution model",
+      role: "The Orchestrator coordinates tasks and communicates with you; the Execution model runs as a subagent that reads notes and drafts edit patches.",
       increaseEffect: [
         "Using a stronger Orchestrator (e.g., gemini-4-carbon or gemini-4-neon) improves complex instruction following, cross-note synthesis, and delegation accuracy.",
         "Using a stronger Execution model improves tricky edit accuracy at a higher token rate.",
@@ -771,8 +734,15 @@ const EN: TranslationSet = {
       recommended:
         "Orchestrator: gemini-4-carbon (or gemini-4-neon) / Execution: gemini-4-hydrogen (or gemini-3.8-flash)",
     },
+    customModelId: {
+      title: "Custom model ID",
+      role: "Lets you enter any specific or preview model ID not yet shown in the dropdown and adds it to the saved list.",
+      increaseEffect: ["Click Apply to select the entered model ID and add it to the dropdown."],
+      decreaseEffect: ["An invalid or unprovisioned model ID will return a 404 error from the API."],
+      recommended: "Use when targeting a specific version not in the preset list",
+    },
     thinkingLevel: {
-      title: "Thinking Level",
+      title: "Thinking level",
       role: "Controls how deeply the model reasons internally before producing an answer or calling tools.",
       increaseEffect: [
         "medium / high: Improves accuracy on complex restructuring, cross-note comparisons, and multi-condition edits.",
@@ -785,7 +755,7 @@ const EN: TranslationSet = {
       recommended: "Orchestrator: medium / Execution: low or off",
     },
     maxSubagentSteps: {
-      title: "Max Execution Subagent Steps",
+      title: "Max execution subagent steps",
       role: "Maximum number of tool calls an Execution subagent can make within a single delegated research or edit task.",
       increaseEffect: [
         "Higher (10–15): Allows reading long notes in multiple chunks and retrying patch matching if an initial edit fails.",
@@ -798,7 +768,7 @@ const EN: TranslationSet = {
       recommended: "6–8 steps (10–12 for very long notes)",
     },
     pruneKeepRecentTurns: {
-      title: "Keep Recent Turns Unpruned",
+      title: "Keep recent turns unpruned",
       role: "When conversations grow long, older read_note and search_notes tool payloads beyond the last N turns are replaced with brief placeholders in API requests (your chat UI remains unchanged).",
       increaseEffect: [
         "Higher (4–6): Model retains verbatim note text across more turns without re-reading.",
@@ -811,7 +781,7 @@ const EN: TranslationSet = {
       recommended: "2 turns (1 turn for maximum token savings)",
     },
     maxReadLines: {
-      title: "Max Lines per read_note Call",
+      title: "Max lines per read_note",
       role: "Caps how many lines the AI can fetch in a single read_note call.",
       increaseEffect: [
         "Higher (350–500): Reads long notes in fewer round-trips, reducing latency.",
@@ -824,7 +794,7 @@ const EN: TranslationSet = {
       recommended: "200 lines (300–400 for frequent full-note summaries)",
     },
     maxToolSteps: {
-      title: "Max Orchestrator Steps",
+      title: "Max orchestrator steps",
       role: "Safety cap on how many tool/delegation rounds the Orchestrator can run per user message.",
       increaseEffect: [
         "Higher (15–20): Supports large multi-note research and multi-file editing workflows end-to-end.",
@@ -836,12 +806,34 @@ const EN: TranslationSet = {
       ],
       recommended: "10 steps (12–15 for multi-note refactoring)",
     },
+    autoOpenDiff: {
+      title: "Auto-open main diff tab on proposals",
+      role: "Controls whether the wider Diff review tab opens automatically in the main workspace whenever the AI proposes edits.",
+      increaseEffect: [
+        "ON: Immediately opens the full-width diff tab so you can inspect changes on a larger canvas.",
+      ],
+      decreaseEffect: [
+        "OFF: Keeps proposals in the side view without interrupting your active note. You can click Open in main tab anytime.",
+      ],
+      recommended: "OFF (open manually when needed), or ON for heavy editing sessions",
+    },
+    includeActiveMeta: {
+      title: "Include active note path automatically",
+      role: "Includes only the file path of the currently open note (not its body text) in the system prompt.",
+      increaseEffect: [
+        "ON: Lets the assistant recognize what note you mean when you say 'summarize this note'.",
+      ],
+      decreaseEffect: [
+        "OFF: Restricts the assistant strictly to explicitly attached or searched notes.",
+      ],
+      recommended: "ON",
+    },
     temperature: {
       title: "Temperature",
       role: "Controls randomness (0.0 to 1.0) in the model's token selection.",
       increaseEffect: [
         "Higher (0.6–1.0): More varied phrasing and creative ideas for brainstorming and drafting.",
-        "Trade-off: Can reduce exact-quote reliability needed for old_text Diff patches.",
+        "Trade-off: Can reduce exact-quote reliability needed for old_text diff patches.",
       ],
       decreaseEffect: [
         "Lower (0.0–0.3): Consistent instruction following and reliable exact-text matching for edits.",
@@ -850,8 +842,8 @@ const EN: TranslationSet = {
       recommended: "0.2 for accurate note editing; 0.5–0.7 for creative writing",
     },
     chatHistoryFolder: {
-      title: "Conversation History Folder",
-      role: "Vault folder where chat sessions are automatically saved as Markdown (.md) files so you can browse, search, and resume them in the Conversations panel.",
+      title: "Conversation history folder",
+      role: "Vault folder where chat sessions are automatically saved as Markdown (.md) files so you can browse, search, and resume them in Conversations.",
       increaseEffect: [
         "Storing inside the vault lets Obsidian Sync, Drive, or Syncthing sync your chat history between desktop and Android.",
         "Files in this folder are automatically excluded from general search_notes / list_files calls so past chats don't pollute vault searches.",
@@ -860,6 +852,17 @@ const EN: TranslationSet = {
         "Changing this path applies to new conversations going forward; move existing .md chat files into the new folder to keep seeing them in the list.",
       ],
       recommended: "Gemini Chats (or a dedicated folder like _AI/Chats)",
+    },
+    customPrompt: {
+      title: "Custom instructions",
+      role: "Persistent rules added to the system prompt (writing style, frontmatter format, tag conventions, etc.) that the assistant follows across all chats.",
+      increaseEffect: [
+        "Saves you from repeating formatting preferences in every message.",
+      ],
+      decreaseEffect: [
+        "Very long instructions consume extra input tokens on every request; keep rules concise.",
+      ],
+      recommended: "2–4 concise lines of your most important note conventions",
     },
   },
 };

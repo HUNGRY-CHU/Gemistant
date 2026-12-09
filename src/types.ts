@@ -31,16 +31,6 @@ export const BUILTIN_GEMINI_MODELS: string[] = [
   "gemini-2.5-flash",
 ];
 
-export const MODEL_DESCRIPTIONS: Record<string, string> = {
-  "gemini-4-carbon": "최고 추론 성능 (오케스트레이션 추천)",
-  "gemini-4-neon": "고지능 · 고속 작업 (고급 오케스트레이션/실행)",
-  "gemini-4-hydrogen": "고효율 · 저비용 (실행 모델 추천)",
-  "gemini-3.8-flash": "범용 빠른 에이전트",
-  "gemini-3.1-pro": "고성능 추론 (이전 세대)",
-  "gemini-2.5-pro": "안정형 추론 (레거시)",
-  "gemini-2.5-flash": "경량 빠른 모델 (레거시)",
-};
-
 export const DEFAULT_SETTINGS: PluginSettings = {
   language: "ko",
   apiKey: "",

@@ -103,11 +103,6 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
     );
   }
 
-  private formatModelOption(modelId: string, t: TranslationSet): string {
-    const desc = t.modelDescriptions[modelId];
-    return desc ? `${modelId} — ${desc}` : modelId;
-  }
-
   private addHelpButton(
     setting: Setting,
     helpKey: string,
@@ -130,12 +125,9 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: t.settingsHeading });
-
-    // Language switcher button at the top
-    new Setting(containerEl)
+    // General top settings (no top-level heading per Obsidian guidelines)
+    const langSetting = new Setting(containerEl)
       .setName(t.languageSettingName)
-      .setDesc(t.languageSettingDesc)
       .addButton((btn) =>
         btn
           .setButtonText(t.languageSwitchBtn)
@@ -148,13 +140,12 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
             this.plugin.refreshAllViews();
           })
       );
+    this.addHelpButton(langSetting, "language", t);
 
-    // API Key
     let showKey = false;
     let keyInputEl: HTMLInputElement | null = null;
-    new Setting(containerEl)
+    const apiKeySetting = new Setting(containerEl)
       .setName(t.apiKeyName)
-      .setDesc(t.apiKeyDesc)
       .addText((text) => {
         keyInputEl = text.inputEl;
         text.inputEl.type = "password";
@@ -175,10 +166,10 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           btn.setButtonText(showKey ? t.hideBtn : t.showBtn);
         });
       });
+    this.addHelpButton(apiKeySetting, "apiKey", t);
 
-    new Setting(containerEl)
+    const syncSetting = new Setting(containerEl)
       .setName(t.syncModelsName)
-      .setDesc(t.syncModelsDesc)
       .addButton((btn) => {
         btn.setButtonText(t.fetchModelsBtn).onClick(async () => {
           btn.setDisabled(true);
@@ -216,12 +207,13 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           this.display();
         });
       });
+    this.addHelpButton(syncSetting, "syncModels", t);
 
-    containerEl.createEl("h3", { text: t.sectionModelRoles });
+    // Model roles section
+    new Setting(containerEl).setName(t.sectionModelRoles).setHeading();
 
     const dualSetting = new Setting(containerEl)
       .setName(t.dualModelName)
-      .setDesc(t.dualModelDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.dualModelMode)
@@ -241,10 +233,9 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           ? t.orchModelNameDual
           : t.orchModelNameSingle
       )
-      .setDesc(t.orchModelDesc)
       .addDropdown((dropdown) => {
         for (const m of allModels) {
-          dropdown.addOption(m, this.formatModelOption(m, t));
+          dropdown.addOption(m, m);
         }
         dropdown.setValue(this.plugin.settings.orchestratorModel);
         dropdown.onChange(async (value) => {
@@ -256,9 +247,8 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
     this.addHelpButton(orchModelSetting, "models", t);
 
     let customOrchDraft = this.plugin.settings.orchestratorModel;
-    new Setting(containerEl)
+    const customOrchSetting = new Setting(containerEl)
       .setName(t.orchCustomName)
-      .setDesc(t.orchCustomDesc)
       .addText((text) =>
         text
           .setPlaceholder("gemini-4-carbon")
@@ -279,16 +269,16 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           this.display();
         })
       );
+    this.addHelpButton(customOrchSetting, "customModelId", t);
 
     const orchThinkingSetting = new Setting(containerEl)
       .setName(t.orchThinkingName)
-      .setDesc(t.orchThinkingDesc)
       .addDropdown((dropdown) =>
         dropdown
-          .addOption("off", t.thinkingOffOrch)
+          .addOption("off", t.thinkingOff)
           .addOption("low", t.thinkingLow)
-          .addOption("medium", t.thinkingMedRec)
-          .addOption("high", t.thinkingHighOrch)
+          .addOption("medium", t.thinkingMedium)
+          .addOption("high", t.thinkingHigh)
           .setValue(this.plugin.settings.orchestratorThinkingLevel)
           .onChange(async (value) => {
             this.plugin.settings.orchestratorThinkingLevel = value as ThinkingLevel;
@@ -300,10 +290,9 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
     if (this.plugin.settings.dualModelMode) {
       const execModelSetting = new Setting(containerEl)
         .setName(t.execModelName)
-        .setDesc(t.execModelDesc)
         .addDropdown((dropdown) => {
           for (const m of allModels) {
-            dropdown.addOption(m, this.formatModelOption(m, t));
+            dropdown.addOption(m, m);
           }
           dropdown.setValue(this.plugin.settings.executionModel);
           dropdown.onChange(async (value) => {
@@ -315,9 +304,8 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
       this.addHelpButton(execModelSetting, "models", t);
 
       let customExecDraft = this.plugin.settings.executionModel;
-      new Setting(containerEl)
+      const customExecSetting = new Setting(containerEl)
         .setName(t.execCustomName)
-        .setDesc(t.execCustomDesc)
         .addText((text) =>
           text
             .setPlaceholder("gemini-4-hydrogen")
@@ -338,15 +326,15 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
             this.display();
           })
         );
+      this.addHelpButton(customExecSetting, "customModelId", t);
 
       const execThinkingSetting = new Setting(containerEl)
         .setName(t.execThinkingName)
-        .setDesc(t.execThinkingDesc)
         .addDropdown((dropdown) =>
           dropdown
-            .addOption("off", t.thinkingOffExec)
-            .addOption("low", t.thinkingLowRec)
-            .addOption("medium", t.thinkingMed)
+            .addOption("off", t.thinkingOff)
+            .addOption("low", t.thinkingLow)
+            .addOption("medium", t.thinkingMedium)
             .addOption("high", t.thinkingHigh)
             .setValue(this.plugin.settings.executionThinkingLevel)
             .onChange(async (value) => {
@@ -357,8 +345,7 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
       this.addHelpButton(execThinkingSetting, "thinkingLevel", t);
 
       const subStepsSetting = new Setting(containerEl)
-        .setName(t.subStepsName)
-        .setDesc(t.subStepsDesc(this.plugin.settings.maxSubagentSteps))
+        .setName(t.subStepsName(this.plugin.settings.maxSubagentSteps))
         .addSlider((slider) =>
           slider
             .setLimits(2, 15, 1)
@@ -366,18 +353,18 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
             .setDynamicTooltip()
             .onChange(async (value) => {
               this.plugin.settings.maxSubagentSteps = value;
-              subStepsSetting.setDesc(t.subStepsDesc(value));
+              subStepsSetting.setName(t.subStepsName(value));
               await this.plugin.saveSettings();
             })
         );
       this.addHelpButton(subStepsSetting, "maxSubagentSteps", t);
     }
 
-    containerEl.createEl("h3", { text: t.sectionTokenControl });
+    // Token savings & agent controls section
+    new Setting(containerEl).setName(t.sectionTokenControl).setHeading();
 
     const pruneSetting = new Setting(containerEl)
-      .setName(t.pruneTurnsName)
-      .setDesc(t.pruneTurnsDesc(this.plugin.settings.pruneKeepRecentTurns))
+      .setName(t.pruneTurnsName(this.plugin.settings.pruneKeepRecentTurns))
       .addSlider((slider) =>
         slider
           .setLimits(1, 6, 1)
@@ -385,15 +372,14 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.pruneKeepRecentTurns = value;
-            pruneSetting.setDesc(t.pruneTurnsDesc(value));
+            pruneSetting.setName(t.pruneTurnsName(value));
             await this.plugin.saveSettings();
           })
       );
     this.addHelpButton(pruneSetting, "pruneKeepRecentTurns", t);
 
     const readLinesSetting = new Setting(containerEl)
-      .setName(t.readLinesName)
-      .setDesc(t.readLinesDesc(this.plugin.settings.maxReadLines))
+      .setName(t.readLinesName(this.plugin.settings.maxReadLines))
       .addSlider((slider) =>
         slider
           .setLimits(50, 500, 50)
@@ -401,15 +387,14 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.maxReadLines = value;
-            readLinesSetting.setDesc(t.readLinesDesc(value));
+            readLinesSetting.setName(t.readLinesName(value));
             await this.plugin.saveSettings();
           })
       );
     this.addHelpButton(readLinesSetting, "maxReadLines", t);
 
     const maxToolSetting = new Setting(containerEl)
-      .setName(t.maxToolStepsName)
-      .setDesc(t.maxToolStepsDesc(this.plugin.settings.maxToolSteps))
+      .setName(t.maxToolStepsName(this.plugin.settings.maxToolSteps))
       .addSlider((slider) =>
         slider
           .setLimits(3, 20, 1)
@@ -417,15 +402,14 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.maxToolSteps = value;
-            maxToolSetting.setDesc(t.maxToolStepsDesc(value));
+            maxToolSetting.setName(t.maxToolStepsName(value));
             await this.plugin.saveSettings();
           })
       );
     this.addHelpButton(maxToolSetting, "maxToolSteps", t);
 
-    new Setting(containerEl)
+    const autoDiffSetting = new Setting(containerEl)
       .setName(t.autoOpenDiffName)
-      .setDesc(t.autoOpenDiffDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.autoOpenDiffInMainTab)
@@ -434,10 +418,10 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+    this.addHelpButton(autoDiffSetting, "autoOpenDiff", t);
 
-    new Setting(containerEl)
+    const activeMetaSetting = new Setting(containerEl)
       .setName(t.includeActiveMetaName)
-      .setDesc(t.includeActiveMetaDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.includeActiveNoteMeta)
@@ -446,10 +430,10 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+    this.addHelpButton(activeMetaSetting, "includeActiveMeta", t);
 
     const tempSetting = new Setting(containerEl)
-      .setName(t.temperatureName)
-      .setDesc(t.temperatureDesc(this.plugin.settings.temperature))
+      .setName(t.temperatureName(this.plugin.settings.temperature))
       .addSlider((slider) =>
         slider
           .setLimits(0, 1, 0.1)
@@ -457,17 +441,17 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.temperature = value;
-            tempSetting.setDesc(t.temperatureDesc(value));
+            tempSetting.setName(t.temperatureName(value));
             await this.plugin.saveSettings();
           })
       );
     this.addHelpButton(tempSetting, "temperature", t);
 
-    containerEl.createEl("h3", { text: t.sectionHistoryStore });
+    // Conversation storage section
+    new Setting(containerEl).setName(t.sectionHistoryStore).setHeading();
 
     const historyFolderSetting = new Setting(containerEl)
       .setName(t.historyFolderName)
-      .setDesc(t.historyFolderDesc)
       .addText((text) =>
         text
           .setPlaceholder("Gemini Chats")
@@ -494,9 +478,8 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
       );
     this.addHelpButton(historyFolderSetting, "chatHistoryFolder", t);
 
-    new Setting(containerEl)
+    const promptSetting = new Setting(containerEl)
       .setName(t.customPromptName)
-      .setDesc(t.customPromptDesc)
       .addTextArea((area) => {
         area
           .setPlaceholder(t.customPromptPlaceholder)
@@ -508,5 +491,6 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
         area.inputEl.rows = 4;
         area.inputEl.style.width = "100%";
       });
+    this.addHelpButton(promptSetting, "customPrompt", t);
   }
 }
