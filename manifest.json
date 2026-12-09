@@ -1,9 +1,9 @@
 {
   "id": "gemini-vault-assistant",
-  "name": "Gemini Vault Assistant",
-  "version": "1.0.4",
+  "name": "Gemistant",
+  "version": "1.0.5",
   "minAppVersion": "1.5.0",
-  "description": "Token-efficient Gemini AI assistant in the side view that reads your vault and proposes reviewable diffs before editing notes.",
+  "description": "Chat with a token-efficient Gemini assistant in the side view and review diffs before editing notes.",
   "author": "HUNGRY-CHU",
   "authorUrl": "https://github.com/HUNGRY-CHU",
   "isDesktopOnly": false

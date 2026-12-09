@@ -1,6 +1,6 @@
 {
   "name": "gemini-vault-assistant",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Token-efficient Gemini AI assistant in Obsidian side view with pre-edit diff confirmation",
   "main": "main.js",
   "scripts": {
