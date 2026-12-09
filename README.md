@@ -25,6 +25,9 @@ This plugin sends your chat prompts, tool outputs (matched snippets, outlines, o
 
 ## Installation
 
+### Via obisidian community plugin
+1. Check community plugin in obisidian app.
+
 ### Via BRAT (Recommended for Mobile/Beta Testing)
 1. Install the **BRAT** community plugin in Obsidian (Desktop or Android).
 2. Add `https://github.com/HUNGRY-CHU/Gemistant` in BRAT settings and enable **Gemistant**.
