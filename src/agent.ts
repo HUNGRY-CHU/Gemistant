@@ -161,7 +161,7 @@ async function runExecutionSubagent(params: {
   const execModel =
     settings.executionModel.trim() ||
     settings.orchestratorModel.trim() ||
-    "gemini-4-neon";
+    "gemini-4-hydrogen";
   const tools =
     role === "research"
       ? READ_ONLY_TOOL_DECLARATIONS
@@ -304,7 +304,7 @@ export async function runAgentTurn(params: {
 
   const usage = createEmptyTokenUsage();
   const maxSteps = Math.max(1, settings.maxToolSteps || 10);
-  const orchModel = settings.orchestratorModel.trim() || "gemini-4-hydrogen";
+  const orchModel = settings.orchestratorModel.trim() || "gemini-4-carbon";
   const tools = settings.dualModelMode
     ? ORCHESTRATOR_TOOL_DECLARATIONS
     : SINGLE_MODEL_TOOL_DECLARATIONS;

@@ -202,46 +202,67 @@ export async function generateGeminiTurn(params: {
 }
 
 /**
- * Fetches available models supporting `generateContent` from Gemini API.
+ * Fetches all available models supporting `generateContent` from Gemini API (with pagination)
+ * and merges them with built-in recommended models so newer/preview IDs are never lost.
  */
-export async function fetchAvailableGeminiModels(apiKey: string): Promise<string[]> {
+export async function fetchAvailableGeminiModels(
+  apiKey: string,
+  builtinModels: string[] = []
+): Promise<{ fetched: string[]; merged: string[] }> {
   if (!apiKey.trim()) {
     throw new Error("API 키를 먼저 입력하세요.");
   }
 
-  const res = await requestUrl({
-    url: `${GEMINI_BASE_URL}/models?pageSize=100`,
-    method: "GET",
-    headers: {
-      "x-goog-api-key": apiKey.trim(),
-    },
-    throw: false,
-  });
+  const collected: string[] = [];
+  let pageToken: string | undefined = undefined;
 
-  if (res.status < 200 || res.status >= 300) {
-    const msg =
-      (res.json as { error?: { message?: string } })?.error?.message ||
-      res.text ||
-      `HTTP ${res.status}`;
-    throw new Error(`모델 목록 조회 실패 (${res.status}): ${msg}`);
+  for (let page = 0; page < 6; page++) {
+    const query = pageToken
+      ? `pageSize=100&pageToken=${encodeURIComponent(pageToken)}`
+      : "pageSize=100";
+
+    const res = await requestUrl({
+      url: `${GEMINI_BASE_URL}/models?${query}`,
+      method: "GET",
+      headers: {
+        "x-goog-api-key": apiKey.trim(),
+      },
+      throw: false,
+    });
+
+    if (res.status < 200 || res.status >= 300) {
+      const msg =
+        (res.json as { error?: { message?: string } })?.error?.message ||
+        res.text ||
+        `HTTP ${res.status}`;
+      throw new Error(`모델 목록 조회 실패 (${res.status}): ${msg}`);
+    }
+
+    const payload = res.json as {
+      models?: Array<{
+        name?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+      nextPageToken?: string;
+    };
+
+    const pageModels = (payload.models ?? [])
+      .filter(
+        (m) =>
+          m.name &&
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes("generateContent")
+      )
+      .map((m) => (m.name as string).replace(/^models\//, ""))
+      .filter((id) => id.includes("gemini"));
+
+    collected.push(...pageModels);
+
+    if (!payload.nextPageToken) break;
+    pageToken = payload.nextPageToken;
   }
 
-  const payload = res.json as {
-    models?: Array<{
-      name?: string;
-      supportedGenerationMethods?: string[];
-    }>;
-  };
-
-  const models = (payload.models ?? [])
-    .filter(
-      (m) =>
-        m.name &&
-        Array.isArray(m.supportedGenerationMethods) &&
-        m.supportedGenerationMethods.includes("generateContent")
-    )
-    .map((m) => (m.name as string).replace(/^models\//, ""))
-    .filter((id) => id.includes("gemini"));
-
-  return Array.from(new Set(models));
+  const fetched = Array.from(new Set(collected));
+  const merged = Array.from(new Set([...builtinModels, ...fetched]));
+  return { fetched, merged };
 }

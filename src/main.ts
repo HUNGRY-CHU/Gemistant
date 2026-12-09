@@ -1,6 +1,6 @@
 import { Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { GeminiAssistantSettingTab } from "./settings";
-import { DEFAULT_SETTINGS, PluginSettings } from "./types";
+import { BUILTIN_GEMINI_MODELS, DEFAULT_SETTINGS, PluginSettings } from "./types";
 import { GeminiAssistantView, VIEW_TYPE_GEMINI_ASSISTANT } from "./view";
 
 export default class GeminiVaultPlugin extends Plugin {
@@ -78,6 +78,16 @@ export default class GeminiVaultPlugin extends Plugin {
     if (raw && typeof raw.model === "string" && !raw.orchestratorModel) {
       this.settings.orchestratorModel = raw.model;
     }
+    this.settings.availableModels = Array.from(
+      new Set([
+        ...BUILTIN_GEMINI_MODELS,
+        ...(Array.isArray(this.settings.availableModels)
+          ? this.settings.availableModels
+          : []),
+        this.settings.orchestratorModel,
+        this.settings.executionModel,
+      ].filter(Boolean))
+    );
   }
 
   async saveSettings(): Promise<void> {
