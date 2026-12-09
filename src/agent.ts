@@ -1,6 +1,7 @@
 import { App } from "obsidian";
 import { generateGeminiTurn } from "./geminiClient";
 import {
+  AttachedRef,
   EditProposal,
   GeminiContent,
   GeminiGenerateResponse,
@@ -58,7 +59,7 @@ function extractVisibleText(parts: GeminiPart[]): string {
 function buildOrchestratorSystemInstruction(
   app: App,
   settings: PluginSettings,
-  attachedPaths: string[]
+  attachedRefs: AttachedRef[]
 ): string {
   const vaultName = app.vault.getName();
   const totalNotes = app.vault.getMarkdownFiles().length;
@@ -96,16 +97,24 @@ function buildOrchestratorSystemInstruction(
   }
 
   if (activeFile) {
-    lines.push(
-      `Currently open active note: "${activeFile.path}".`
-    );
+    lines.push(`Currently open active note: "${activeFile.path}".`);
   }
 
-  if (attachedPaths.length > 0) {
+  const fileRefs = attachedRefs.filter((r) => r.type === "file").map((r) => r.path);
+  const folderRefs = attachedRefs.filter((r) => r.type === "folder").map((r) => r.path);
+
+  if (fileRefs.length > 0) {
     lines.push(
-      `User explicitly referenced these note(s): ${attachedPaths
+      `User explicitly referenced these note(s): ${fileRefs
         .map((p) => `"${p}"`)
         .join(", ")}. Prioritize inspecting them.`
+    );
+  }
+  if (folderRefs.length > 0) {
+    lines.push(
+      `User explicitly referenced these folder(s): ${folderRefs
+        .map((p) => `"${p}"`)
+        .join(", ")}. Use 'list_files' or 'search_notes' with folder filter to inspect notes inside them.`
     );
   }
 
@@ -274,7 +283,7 @@ export async function runAgentTurn(params: {
   settings: PluginSettings;
   history: GeminiContent[];
   userText: string;
-  attachedNotePaths: string[];
+  attachedRefs: AttachedRef[];
   cancelToken: AgentCancelToken;
   callbacks: AgentRunCallbacks;
 }): Promise<AgentRunResult> {
@@ -283,7 +292,7 @@ export async function runAgentTurn(params: {
     settings,
     history,
     userText,
-    attachedNotePaths,
+    attachedRefs,
     cancelToken,
     callbacks,
   } = params;
@@ -299,7 +308,7 @@ export async function runAgentTurn(params: {
   const systemInstruction = buildOrchestratorSystemInstruction(
     app,
     settings,
-    attachedNotePaths
+    attachedRefs
   );
 
   const usage = createEmptyTokenUsage();

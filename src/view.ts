@@ -4,17 +4,28 @@ import {
   ItemView,
   MarkdownRenderer,
   Notice,
-  Platform,
   TFile,
+  TFolder,
   WorkspaceLeaf,
   setIcon,
 } from "obsidian";
 import { AgentCancelToken, runAgentTurn } from "./agent";
+import {
+  deleteConversationFile,
+  deriveConversationTitle,
+  listSavedConversations,
+  loadConversationFromFile,
+  normalizeHistoryFolder,
+  saveConversationToVault,
+} from "./chatStore";
 import type GeminiVaultPlugin from "./main";
 import {
+  AttachedRef,
   ChatMessage,
+  ConversationSummary,
   EditProposal,
   GeminiContent,
+  SavedConversation,
   TokenUsage,
   ToolTrace,
   createEmptyTokenUsage,
@@ -47,6 +58,18 @@ class NotePickerModal extends FuzzySuggestModal<TFile> {
   }
 }
 
+interface MentionMatch {
+  type: "file" | "folder";
+  path: string;
+  display: string;
+}
+
+interface ActiveMentionQuery {
+  startIndex: number;
+  endIndex: number;
+  query: string;
+}
+
 function formatTraceActor(t: ToolTrace): string {
   if (t.actor === "execution") {
     return t.subagentRole === "research" ? "[실행:연구]" : "[실행:편집]";
@@ -54,13 +77,31 @@ function formatTraceActor(t: ToolTrace): string {
   return "[오케]";
 }
 
+function generateSessionId(): string {
+  return `chat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function formatTimestamp(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(
+    d.getMinutes()
+  )}`;
+}
+
 export class GeminiAssistantView extends ItemView {
   plugin: GeminiVaultPlugin;
+
+  private sessionId = generateSessionId();
+  private sessionTitle = "새 대화";
+  private sessionCreatedAt = Date.now();
+  private sessionUpdatedAt = Date.now();
+  private sessionFilePath = "";
 
   private messages: ChatMessage[] = [];
   private geminiHistory: GeminiContent[] = [];
   private proposals = new Map<string, EditProposal>();
-  private attachedPaths: string[] = [];
+  private attachedRefs: AttachedRef[] = [];
   private sessionUsage: TokenUsage = createEmptyTokenUsage();
 
   private isRunning = false;
@@ -68,8 +109,21 @@ export class GeminiAssistantView extends ItemView {
   private liveStatusText = "";
   private liveTraces: ToolTrace[] = [];
 
+  // Conversation history list state
+  private showHistoryPanel = false;
+  private historySearchQuery = "";
+  private historyItems: ConversationSummary[] = [];
+  private isLoadingHistory = false;
+
+  // @ Mention autocomplete state
+  private mentionMatches: MentionMatch[] = [];
+  private mentionActiveIdx = 0;
+  private activeMentionRange: ActiveMentionQuery | null = null;
+
   private usageBadgeEl!: HTMLElement;
+  private historyBtnEl!: HTMLButtonElement;
   private messagesEl!: HTMLElement;
+  private mentionPopupEl!: HTMLElement;
   private attachmentsEl!: HTMLElement;
   private inputEl!: HTMLTextAreaElement;
   private sendBtnEl!: HTMLButtonElement;
@@ -105,11 +159,18 @@ export class GeminiAssistantView extends ItemView {
   }
 
   attachNotePath(path: string): void {
-    if (!this.attachedPaths.includes(path)) {
-      this.attachedPaths.push(path);
+    this.addAttachedRef({ type: "file", path });
+    this.inputEl?.focus();
+  }
+
+  private addAttachedRef(ref: AttachedRef): void {
+    const exists = this.attachedRefs.some(
+      (r) => r.type === ref.type && r.path === ref.path
+    );
+    if (!exists) {
+      this.attachedRefs.push(ref);
       this.renderAttachments();
     }
-    this.inputEl?.focus();
   }
 
   private buildLayout(): void {
@@ -124,6 +185,15 @@ export class GeminiAssistantView extends ItemView {
     this.usageBadgeEl = titleGroup.createSpan({ cls: "gva-usage-badge" });
 
     const actions = header.createDiv({ cls: "gva-header-actions" });
+
+    this.historyBtnEl = actions.createEl("button", {
+      cls: "gva-icon-btn",
+      attr: { "aria-label": "대화 목록", title: "대화 목록" },
+    });
+    setIcon(this.historyBtnEl, "history");
+    this.historyBtnEl.addEventListener("click", () => {
+      void this.toggleHistoryPanel();
+    });
 
     const newChatBtn = actions.createEl("button", {
       cls: "gva-icon-btn",
@@ -149,11 +219,15 @@ export class GeminiAssistantView extends ItemView {
       }
     });
 
-    // Scrollable messages area
+    // Scrollable main body (chat messages or history list)
     this.messagesEl = container.createDiv({ cls: "gva-messages" });
 
     // Composer footer
     const composer = container.createDiv({ cls: "gva-composer" });
+
+    // @ mention popup anchored above composer
+    this.mentionPopupEl = composer.createDiv({ cls: "gva-mention-popup" });
+    this.mentionPopupEl.style.display = "none";
 
     const toolbar = composer.createDiv({ cls: "gva-composer-toolbar" });
     const attachBtn = toolbar.createEl("button", {
@@ -199,19 +273,71 @@ export class GeminiAssistantView extends ItemView {
     this.inputEl = inputRow.createEl("textarea", {
       cls: "gva-textarea",
       attr: {
-        placeholder: Platform.isMobile
-          ? "노트에 대해 질문하거나 수정을 요청하세요..."
-          : "질문 또는 수정 요청 (Enter 전송, Shift+Enter 줄바꿈)",
+        placeholder: "질문 또는 수정 요청 (@로 파일·폴더 호출, Enter 전송, Shift+Enter 줄바꿈)",
         rows: "2",
+        enterkeyhint: "send",
       },
     });
 
-    this.inputEl.addEventListener("input", () => this.autoResizeTextarea());
+    this.inputEl.addEventListener("input", () => {
+      this.autoResizeTextarea();
+      this.updateMentionSuggestions();
+    });
+
+    this.inputEl.addEventListener("click", () => {
+      this.updateMentionSuggestions();
+    });
+
     this.inputEl.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.isComposing || Platform.isMobile) return;
-      if (e.key === "Enter" && !e.shiftKey) {
+      // Handle @ mention popup navigation first
+      if (this.mentionMatches.length > 0 && this.activeMentionRange) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          this.mentionActiveIdx =
+            (this.mentionActiveIdx + 1) % this.mentionMatches.length;
+          this.renderMentionPopup();
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          this.mentionActiveIdx =
+            (this.mentionActiveIdx - 1 + this.mentionMatches.length) %
+            this.mentionMatches.length;
+          this.renderMentionPopup();
+          return;
+        }
+        if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+          e.preventDefault();
+          const chosen = this.mentionMatches[this.mentionActiveIdx];
+          if (chosen) {
+            this.applyMentionSelection(chosen);
+          }
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          this.closeMentionPopup();
+          return;
+        }
+      }
+
+      // Enter sends immediately; Shift+Enter inserts a newline
+      if (
+        e.key === "Enter" &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
         e.preventDefault();
-        void this.handleSendOrStop();
+        if (e.isComposing) {
+          // Wait briefly so IME finishes committing the final Korean syllable
+          window.setTimeout(() => {
+            void this.handleSendOrStop();
+          }, 15);
+        } else {
+          void this.handleSendOrStop();
+        }
       }
     });
 
@@ -224,6 +350,402 @@ export class GeminiAssistantView extends ItemView {
     });
   }
 
+  // =========================================================
+  // @ Mention Autocomplete (Folders & Markdown Files)
+  // =========================================================
+
+  private updateMentionSuggestions(): void {
+    const cursor = this.inputEl.selectionStart ?? this.inputEl.value.length;
+    const textBefore = this.inputEl.value.slice(0, cursor);
+    const match = /(?:^|\s)@([^\n@]*)$/.exec(textBefore);
+
+    if (!match) {
+      this.closeMentionPopup();
+      return;
+    }
+
+    const rawQuery = match[1];
+    const atPos = textBefore.lastIndexOf("@");
+    if (atPos === -1) {
+      this.closeMentionPopup();
+      return;
+    }
+
+    const q = rawQuery.trim().toLowerCase();
+    const candidates = this.collectMentionCandidates(q);
+
+    if (candidates.length === 0) {
+      this.closeMentionPopup();
+      return;
+    }
+
+    this.activeMentionRange = {
+      startIndex: atPos,
+      endIndex: cursor,
+      query: rawQuery,
+    };
+    this.mentionMatches = candidates;
+    if (this.mentionActiveIdx >= candidates.length) {
+      this.mentionActiveIdx = 0;
+    }
+    this.renderMentionPopup();
+  }
+
+  private collectMentionCandidates(queryLower: string): MentionMatch[] {
+    const historyFolder = normalizeHistoryFolder(
+      this.plugin.settings.chatHistoryFolder
+    );
+    const items: Array<{ item: MentionMatch; score: number }> = [];
+
+    for (const abstract of this.app.vault.getAllLoadedFiles()) {
+      if (abstract.path === "/" || abstract.path === "") continue;
+      const isHistory =
+        abstract.path === historyFolder ||
+        abstract.path.startsWith(`${historyFolder}/`);
+      if (isHistory && !queryLower.includes(historyFolder.toLowerCase())) {
+        continue;
+      }
+
+      if (abstract instanceof TFolder) {
+        const lower = abstract.path.toLowerCase();
+        if (queryLower && !lower.includes(queryLower)) continue;
+        const nameLower = abstract.name.toLowerCase();
+        const score = !queryLower
+          ? 2
+          : nameLower.startsWith(queryLower)
+          ? 0
+          : lower.startsWith(queryLower)
+          ? 1
+          : 3;
+        items.push({
+          item: {
+            type: "folder",
+            path: abstract.path,
+            display: `${abstract.path}/`,
+          },
+          score,
+        });
+      } else if (abstract instanceof TFile && abstract.extension === "md") {
+        const lower = abstract.path.toLowerCase();
+        if (queryLower && !lower.includes(queryLower)) continue;
+        const baseLower = abstract.basename.toLowerCase();
+        const score = !queryLower
+          ? 4
+          : baseLower.startsWith(queryLower)
+          ? 0
+          : lower.startsWith(queryLower)
+          ? 1
+          : 4;
+        items.push({
+          item: {
+            type: "file",
+            path: abstract.path,
+            display: abstract.path,
+          },
+          score,
+        });
+      }
+    }
+
+    items.sort((a, b) => {
+      if (a.score !== b.score) return a.score - b.score;
+      if (a.item.type !== b.item.type) {
+        return a.item.type === "folder" ? -1 : 1;
+      }
+      return a.item.path.localeCompare(b.item.path);
+    });
+
+    return items.slice(0, 15).map((entry) => entry.item);
+  }
+
+  private renderMentionPopup(): void {
+    const popup = this.mentionPopupEl;
+    popup.empty();
+
+    if (this.mentionMatches.length === 0) {
+      popup.style.display = "none";
+      return;
+    }
+
+    popup.style.display = "flex";
+    const header = popup.createDiv({ cls: "gva-mention-header" });
+    header.setText("파일 또는 폴더 선택 (↑↓ 이동, Enter/탭 선택)");
+
+    this.mentionMatches.forEach((item, idx) => {
+      const row = popup.createDiv({
+        cls: `gva-mention-item ${
+          idx === this.mentionActiveIdx ? "is-active" : ""
+        }`,
+      });
+
+      row.createSpan({
+        cls: `gva-mention-type gva-mention-${item.type}`,
+        text: item.type === "folder" ? "폴더" : "노트",
+      });
+      row.createSpan({
+        cls: "gva-mention-path",
+        text: item.display,
+      });
+
+      row.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.applyMentionSelection(item);
+      });
+    });
+  }
+
+  private applyMentionSelection(item: MentionMatch): void {
+    const range = this.activeMentionRange;
+    if (!range) return;
+
+    const val = this.inputEl.value;
+    const token =
+      item.type === "folder" ? `@${item.path}/ ` : `@${item.path} `;
+    const nextValue =
+      val.slice(0, range.startIndex) + token + val.slice(range.endIndex);
+
+    this.inputEl.value = nextValue;
+    const nextCursor = range.startIndex + token.length;
+    this.inputEl.setSelectionRange(nextCursor, nextCursor);
+    this.autoResizeTextarea();
+
+    this.addAttachedRef({ type: item.type, path: item.path });
+    this.closeMentionPopup();
+    this.inputEl.focus();
+  }
+
+  private closeMentionPopup(): void {
+    this.mentionMatches = [];
+    this.activeMentionRange = null;
+    this.mentionActiveIdx = 0;
+    if (this.mentionPopupEl) {
+      this.mentionPopupEl.style.display = "none";
+      this.mentionPopupEl.empty();
+    }
+  }
+
+  // =========================================================
+  // Conversation History List & Persistence
+  // =========================================================
+
+  private async toggleHistoryPanel(): Promise<void> {
+    this.showHistoryPanel = !this.showHistoryPanel;
+    this.historyBtnEl.toggleClass("is-active", this.showHistoryPanel);
+
+    if (this.showHistoryPanel) {
+      this.isLoadingHistory = true;
+      this.renderMessages();
+      try {
+        this.historyItems = await listSavedConversations(
+          this.app,
+          this.plugin.settings
+        );
+      } finally {
+        this.isLoadingHistory = false;
+        this.renderMessages();
+      }
+    } else {
+      this.renderMessages();
+    }
+  }
+
+  private async persistCurrentSession(): Promise<void> {
+    if (this.messages.length === 0) return;
+
+    this.sessionUpdatedAt = Date.now();
+    const session: SavedConversation = {
+      id: this.sessionId,
+      title: this.sessionTitle,
+      filePath: this.sessionFilePath,
+      createdAt: this.sessionCreatedAt,
+      updatedAt: this.sessionUpdatedAt,
+      messages: this.messages,
+      geminiHistory: this.geminiHistory,
+      proposals: Array.from(this.proposals.values()),
+      sessionUsage: this.sessionUsage,
+    };
+    session.title = deriveConversationTitle(session);
+    this.sessionTitle = session.title;
+
+    try {
+      this.sessionFilePath = await saveConversationToVault(
+        this.app,
+        this.plugin.settings,
+        session
+      );
+    } catch (err) {
+      console.error("Failed to save Gemini conversation:", err);
+    }
+  }
+
+  private async openSavedConversation(filePath: string): Promise<void> {
+    if (this.isRunning) {
+      new Notice("현재 응답 생성이 끝난 뒤 대화를 전환해 주세요.");
+      return;
+    }
+
+    const loaded = await loadConversationFromFile(this.app, filePath);
+    if (!loaded) {
+      new Notice("대화 파일을 불러오지 못했습니다.");
+      return;
+    }
+
+    this.sessionId = loaded.id;
+    this.sessionTitle = loaded.title;
+    this.sessionCreatedAt = loaded.createdAt;
+    this.sessionUpdatedAt = loaded.updatedAt;
+    this.sessionFilePath = loaded.filePath;
+    this.messages = loaded.messages ?? [];
+    this.geminiHistory = loaded.geminiHistory ?? [];
+    this.proposals = new Map(
+      (loaded.proposals ?? []).map((p) => [p.id, p])
+    );
+    this.sessionUsage = loaded.sessionUsage ?? createEmptyTokenUsage();
+    this.attachedRefs = [];
+    this.showHistoryPanel = false;
+    this.historyBtnEl.removeClass("is-active");
+
+    this.renderAttachments();
+    this.updateHeaderUsage();
+    this.renderMessages();
+  }
+
+  private renderHistoryPanel(el: HTMLElement): void {
+    const panel = el.createDiv({ cls: "gva-history-panel" });
+    const folderName = normalizeHistoryFolder(
+      this.plugin.settings.chatHistoryFolder
+    );
+
+    const topBar = panel.createDiv({ cls: "gva-history-topbar" });
+    topBar.createDiv({
+      cls: "gva-history-title",
+      text: "저장된 대화 목록",
+    });
+    topBar.createDiv({
+      cls: "gva-history-folder-badge",
+      text: `저장 폴더: ${folderName}`,
+    });
+
+    const controls = panel.createDiv({ cls: "gva-history-controls" });
+    const searchInput = controls.createEl("input", {
+      cls: "gva-history-search",
+      attr: {
+        type: "search",
+        placeholder: "대화 제목 또는 내용 검색...",
+      },
+    });
+    searchInput.value = this.historySearchQuery;
+    searchInput.addEventListener("input", () => {
+      this.historySearchQuery = searchInput.value;
+      this.renderMessages();
+      // Refocus search input after re-render
+      const nextSearch = this.messagesEl.querySelector(
+        ".gva-history-search"
+      ) as HTMLInputElement | null;
+      if (nextSearch) {
+        nextSearch.focus();
+        nextSearch.setSelectionRange(
+          this.historySearchQuery.length,
+          this.historySearchQuery.length
+        );
+      }
+    });
+
+    const newBtn = controls.createEl("button", {
+      cls: "gva-btn mod-cta",
+      text: "+ 새 대화",
+    });
+    newBtn.addEventListener("click", () => {
+      this.resetConversation();
+    });
+
+    if (this.isLoadingHistory) {
+      panel.createDiv({
+        cls: "gva-history-empty",
+        text: "대화 목록을 불러오는 중...",
+      });
+      return;
+    }
+
+    const q = this.historySearchQuery.trim().toLowerCase();
+    const filtered = q
+      ? this.historyItems.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.preview.toLowerCase().includes(q)
+        )
+      : this.historyItems;
+
+    if (filtered.length === 0) {
+      panel.createDiv({
+        cls: "gva-history-empty",
+        text: q
+          ? "검색 조건에 맞는 대화가 없습니다."
+          : `아직 저장된 대화가 없습니다. 대화를 시작하면 '${folderName}' 폴더에 자동 저장됩니다.`,
+      });
+      return;
+    }
+
+    const list = panel.createDiv({ cls: "gva-history-list" });
+    for (const item of filtered) {
+      const isCurrent = item.id === this.sessionId;
+      const card = list.createDiv({
+        cls: `gva-history-card ${isCurrent ? "is-current" : ""}`,
+      });
+
+      const head = card.createDiv({ cls: "gva-history-card-head" });
+      head.createSpan({
+        cls: "gva-history-card-title",
+        text: item.title,
+      });
+
+      if (isCurrent) {
+        head.createSpan({
+          cls: "gva-status-pill gva-pill-applied",
+          text: "현재 대화",
+        });
+      }
+
+      const delBtn = head.createEl("button", {
+        cls: "gva-history-del-btn",
+        attr: { "aria-label": "대화 삭제", title: "삭제" },
+        text: "×",
+      });
+      delBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        await deleteConversationFile(this.app, item.filePath);
+        this.historyItems = this.historyItems.filter(
+          (h) => h.filePath !== item.filePath
+        );
+        if (isCurrent) {
+          this.sessionFilePath = "";
+        }
+        new Notice("대화가 휴지통으로 이동되었습니다.");
+        this.renderMessages();
+      });
+
+      card.createDiv({
+        cls: "gva-history-card-meta",
+        text: `${formatTimestamp(item.updatedAt)} · 메시지 ${item.messageCount}개`,
+      });
+
+      if (item.preview) {
+        card.createDiv({
+          cls: "gva-history-card-preview",
+          text: item.preview,
+        });
+      }
+
+      card.addEventListener("click", () => {
+        void this.openSavedConversation(item.filePath);
+      });
+    }
+  }
+
+  // =========================================================
+  // Core Chat Lifecycle & Rendering
+  // =========================================================
+
   private autoResizeTextarea(): void {
     this.inputEl.style.height = "auto";
     const nextHeight = Math.min(this.inputEl.scrollHeight, 160);
@@ -234,13 +756,23 @@ export class GeminiAssistantView extends ItemView {
     if (this.isRunning && this.cancelToken) {
       this.cancelToken.cancelled = true;
     }
+    this.sessionId = generateSessionId();
+    this.sessionTitle = "새 대화";
+    this.sessionCreatedAt = Date.now();
+    this.sessionUpdatedAt = Date.now();
+    this.sessionFilePath = "";
+
     this.messages = [];
     this.geminiHistory = [];
     this.proposals.clear();
-    this.attachedPaths = [];
+    this.attachedRefs = [];
     this.liveStatusText = "";
     this.liveTraces = [];
     this.sessionUsage = createEmptyTokenUsage();
+    this.showHistoryPanel = false;
+    this.historyBtnEl.removeClass("is-active");
+    this.closeMentionPopup();
+
     this.renderMessages();
     this.renderAttachments();
     this.updateHeaderUsage();
@@ -266,21 +798,29 @@ export class GeminiAssistantView extends ItemView {
 
   private renderAttachments(): void {
     this.attachmentsEl.empty();
-    if (this.attachedPaths.length === 0) {
+    if (this.attachedRefs.length === 0) {
       this.attachmentsEl.style.display = "none";
       return;
     }
     this.attachmentsEl.style.display = "flex";
 
-    for (const path of this.attachedPaths) {
+    for (const ref of this.attachedRefs) {
       const chip = this.attachmentsEl.createDiv({ cls: "gva-attachment-chip" });
-      chip.createSpan({ text: path });
+      chip.createSpan({
+        cls: `gva-ref-kind gva-ref-${ref.type}`,
+        text: ref.type === "folder" ? "폴더" : "노트",
+      });
+      chip.createSpan({
+        text: ref.type === "folder" ? `${ref.path}/` : ref.path,
+      });
       const removeBtn = chip.createSpan({
         cls: "gva-attachment-remove",
         text: "×",
       });
       removeBtn.addEventListener("click", () => {
-        this.attachedPaths = this.attachedPaths.filter((p) => p !== path);
+        this.attachedRefs = this.attachedRefs.filter(
+          (r) => !(r.type === ref.type && r.path === ref.path)
+        );
         this.renderAttachments();
       });
     }
@@ -290,6 +830,11 @@ export class GeminiAssistantView extends ItemView {
     const el = this.messagesEl;
     el.empty();
 
+    if (this.showHistoryPanel) {
+      this.renderHistoryPanel(el);
+      return;
+    }
+
     if (this.messages.length === 0 && !this.isRunning) {
       const empty = el.createDiv({ cls: "gva-empty-state" });
       empty.createEl("div", {
@@ -298,7 +843,7 @@ export class GeminiAssistantView extends ItemView {
       });
       empty.createEl("div", {
         cls: "gva-empty-desc",
-        text: "오케스트레이션 모델이 계획을 세우고, 실행 모델이 노트를 읽고 Diff 수정안을 만듭니다. 모든 수정은 승인 후에만 반영됩니다.",
+        text: "입력창에 @ 를 입력해 파일이나 폴더를 바로 지정할 수 있습니다. 모든 수정은 Diff 확인 후 승인해야 반영됩니다.",
       });
 
       const starters = [
@@ -326,17 +871,28 @@ export class GeminiAssistantView extends ItemView {
         cls: `gva-msg gva-msg-${msg.role}`,
       });
 
-      if (msg.attachedNotePaths && msg.attachedNotePaths.length > 0) {
+      const refsList: AttachedRef[] =
+        msg.attachedRefs ??
+        (msg.attachedNotePaths ?? []).map((p) => ({ type: "file", path: p }));
+
+      if (refsList.length > 0) {
         const refs = row.createDiv({ cls: "gva-msg-refs" });
-        for (const path of msg.attachedNotePaths) {
-          const link = refs.createEl("a", {
-            cls: "gva-ref-link",
-            text: `[[${path}]]`,
-          });
-          link.addEventListener("click", (e) => {
-            e.preventDefault();
-            void this.openNote(path);
-          });
+        for (const ref of refsList) {
+          if (ref.type === "folder") {
+            refs.createSpan({
+              cls: "gva-ref-folder-tag",
+              text: `@${ref.path}/`,
+            });
+          } else {
+            const link = refs.createEl("a", {
+              cls: "gva-ref-link",
+              text: `[[${ref.path}]]`,
+            });
+            link.addEventListener("click", (e) => {
+              e.preventDefault();
+              void this.openNote(ref.path);
+            });
+          }
         }
       }
 
@@ -521,6 +1077,7 @@ export class GeminiAssistantView extends ItemView {
         rejectBtn.addEventListener("click", () => {
           proposal.status = "rejected";
           this.renderMessages();
+          void this.persistCurrentSession();
         });
       }
     }
@@ -534,6 +1091,7 @@ export class GeminiAssistantView extends ItemView {
       new Notice(`적용 실패: ${res.error}`, 6000);
     }
     this.renderMessages();
+    await this.persistCurrentSession();
   }
 
   private async openNote(path: string): Promise<void> {
@@ -544,6 +1102,32 @@ export class GeminiAssistantView extends ItemView {
     } else {
       new Notice(`파일을 찾을 수 없습니다: ${path}`);
     }
+  }
+
+  private resolveInlineMentions(text: string): AttachedRef[] {
+    const refs: AttachedRef[] = [...this.attachedRefs];
+    const addUnique = (ref: AttachedRef) => {
+      if (!refs.some((r) => r.type === ref.type && r.path === ref.path)) {
+        refs.push(ref);
+      }
+    };
+
+    // Match inline @path tokens written manually without clicking the popup
+    const matches = text.matchAll(/(?:^|\s)@([^\s@]+(?:\/[^\s@]+)*)/g);
+    for (const m of matches) {
+      const rawToken = m[1].replace(/\/+$/, "");
+      if (!rawToken) continue;
+      const abstract =
+        this.app.vault.getAbstractFileByPath(rawToken) ??
+        this.app.vault.getAbstractFileByPath(`${rawToken}.md`);
+      if (abstract instanceof TFolder) {
+        addUnique({ type: "folder", path: abstract.path });
+      } else if (abstract instanceof TFile) {
+        addUnique({ type: "file", path: abstract.path });
+      }
+    }
+
+    return refs;
   }
 
   private async handleSendOrStop(): Promise<void> {
@@ -564,17 +1148,23 @@ export class GeminiAssistantView extends ItemView {
       return;
     }
 
-    const attached = [...this.attachedPaths];
+    if (this.showHistoryPanel) {
+      this.showHistoryPanel = false;
+      this.historyBtnEl.removeClass("is-active");
+    }
+
+    const resolvedRefs = this.resolveInlineMentions(rawText);
     this.inputEl.value = "";
     this.autoResizeTextarea();
-    this.attachedPaths = [];
+    this.closeMentionPopup();
+    this.attachedRefs = [];
     this.renderAttachments();
 
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: "user",
       text: rawText,
-      attachedNotePaths: attached,
+      attachedRefs: resolvedRefs,
       createdAt: Date.now(),
     };
     this.messages.push(userMsg);
@@ -595,7 +1185,7 @@ export class GeminiAssistantView extends ItemView {
         settings: this.plugin.settings,
         history: this.geminiHistory,
         userText: rawText,
-        attachedNotePaths: attached,
+        attachedRefs: resolvedRefs,
         cancelToken: this.cancelToken,
         callbacks: {
           onStatus: (statusText) => {
@@ -660,6 +1250,7 @@ export class GeminiAssistantView extends ItemView {
       this.sendBtnEl.setText("전송");
       this.sendBtnEl.addClass("mod-cta");
       this.renderMessages();
+      await this.persistCurrentSession();
     }
   }
 }

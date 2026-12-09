@@ -14,6 +14,7 @@ export interface PluginSettings {
   maxReadLines: number;
   pruneKeepRecentTurns: number;
   includeActiveNoteMeta: boolean;
+  chatHistoryFolder: string;
   customSystemPrompt: string;
 }
 
@@ -51,6 +52,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   maxReadLines: 200,
   pruneKeepRecentTurns: 2,
   includeActiveNoteMeta: true,
+  chatHistoryFolder: "Gemini Chats",
   customSystemPrompt: "",
 };
 
@@ -128,16 +130,43 @@ export function createEmptyTokenUsage(): TokenUsage {
   };
 }
 
+export interface AttachedRef {
+  type: "file" | "folder";
+  path: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  attachedRefs?: AttachedRef[];
   attachedNotePaths?: string[];
   toolTraces?: ToolTrace[];
   proposalIds?: string[];
   usage?: TokenUsage;
   error?: string;
   createdAt: number;
+}
+
+export interface SavedConversation {
+  id: string;
+  title: string;
+  filePath: string;
+  createdAt: number;
+  updatedAt: number;
+  messages: ChatMessage[];
+  geminiHistory: GeminiContent[];
+  proposals: EditProposal[];
+  sessionUsage: TokenUsage;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  filePath: string;
+  updatedAt: number;
+  messageCount: number;
+  preview: string;
 }
 
 // Gemini REST API types (v1beta generateContent)

@@ -268,6 +268,23 @@ export interface ToolExecutionResult {
   ok: boolean;
 }
 
+function isInsideChatHistoryFolder(
+  filePath: string,
+  settings: PluginSettings,
+  requestedFolder?: string
+): boolean {
+  const historyFolder = normalizePath((settings.chatHistoryFolder ?? "").trim()).replace(/\/+$/, "");
+  if (!historyFolder || historyFolder === "/") return false;
+  // Allow access if user explicitly targeted the chat history folder
+  if (requestedFolder) {
+    const req = normalizePath(requestedFolder.trim()).replace(/\/+$/, "");
+    if (req === historyFolder || req.startsWith(`${historyFolder}/`)) {
+      return false;
+    }
+  }
+  return filePath === historyFolder || filePath.startsWith(`${historyFolder}/`);
+}
+
 export async function executeVaultTool(
   name: string,
   args: Record<string, unknown>,
@@ -278,13 +295,15 @@ export async function executeVaultTool(
   try {
     switch (name) {
       case "list_files": {
-        const folder = typeof args.folder === "string" ? normalizePath(args.folder.trim()) : "";
+        const folder = typeof args.folder === "string" ? normalizePath(args.folder.trim()).replace(/\/+$/, "") : "";
         const pattern = typeof args.pattern === "string" ? args.pattern.trim().toLowerCase() : "";
         const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 150);
 
-        let files = app.vault.getMarkdownFiles();
+        let files = app.vault
+          .getMarkdownFiles()
+          .filter((f) => !isInsideChatHistoryFolder(f.path, settings, folder));
         if (folder && folder !== "/") {
-          const prefix = folder.endsWith("/") ? folder : `${folder}/`;
+          const prefix = `${folder}/`;
           files = files.filter((f) => f.path.startsWith(prefix) || f.path === folder);
         }
         if (pattern) {
@@ -315,12 +334,14 @@ export async function executeVaultTool(
         const tagFilter = rawTag
           ? (rawTag.startsWith("#") ? rawTag : `#${rawTag}`).toLowerCase()
           : "";
-        const folder = typeof args.folder === "string" ? normalizePath(args.folder.trim()) : "";
+        const folder = typeof args.folder === "string" ? normalizePath(args.folder.trim()).replace(/\/+$/, "") : "";
         const limit = Math.min(Math.max(Number(args.limit) || 12, 1), 30);
 
-        let files = app.vault.getMarkdownFiles();
+        let files = app.vault
+          .getMarkdownFiles()
+          .filter((f) => !isInsideChatHistoryFolder(f.path, settings, folder));
         if (folder && folder !== "/") {
-          const prefix = folder.endsWith("/") ? folder : `${folder}/`;
+          const prefix = `${folder}/`;
           files = files.filter((f) => f.path.startsWith(prefix));
         }
 

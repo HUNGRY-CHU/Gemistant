@@ -1,4 +1,14 @@
-import { App, Modal, Notice, PluginSettingTab, Setting } from "obsidian";
+import {
+  App,
+  FuzzySuggestModal,
+  Modal,
+  Notice,
+  PluginSettingTab,
+  Setting,
+  TFolder,
+  normalizePath,
+} from "obsidian";
+import { normalizeHistoryFolder } from "./chatStore";
 import { fetchAvailableGeminiModels } from "./geminiClient";
 import type GeminiVaultPlugin from "./main";
 import {
@@ -119,7 +129,44 @@ const OPTION_HELP: Record<string, OptionHelpInfo> = {
     ],
     recommended: "0.2 (노트 편집·정확도 위주), 창작 글쓰기 위주라면 0.5~0.7",
   },
+  chatHistoryFolder: {
+    title: "대화 기록 저장 폴더",
+    role: "AI와 나눈 대화 내역과 세션 상태를 보관함(Vault) 내 마크다운(.md) 파일로 자동 저장할 폴더입니다. 이 폴더를 지정해 두면 사이드 뷰의 [대화 목록]에서 이전 대화를 다시 불러오거나 이어서 대화할 수 있습니다.",
+    increaseEffect: [
+      "보관함 내 폴더에 저장되므로 옵시디언 Sync, Google Drive, Syncthing 등으로 데스크톱과 안드로이드 간 대화 내역을 그대로 동기화할 수 있습니다.",
+      "이 폴더에 저장된 대화 로그는 일반 search_notes / list_files 검색 대상에서 자동 제외되어 AI가 대화 기록을 일반 노트로 착각하지 않습니다.",
+    ],
+    decreaseEffect: [
+      "폴더 경로를 바꾸면 이후 새 대화부터 변경된 폴더에 저장됩니다. 기존 대화 파일을 새 폴더로 옮기면 대화 목록에 바로 다시 나타납니다.",
+    ],
+    recommended: "Gemini Chats (또는 _AI/Chats 처럼 별도 관리 폴더)",
+  },
 };
+
+class FolderPickerModal extends FuzzySuggestModal<TFolder> {
+  private onPick: (folderPath: string) => void;
+
+  constructor(app: App, onPick: (folderPath: string) => void) {
+    super(app);
+    this.onPick = onPick;
+    this.setPlaceholder("대화 기록을 저장할 폴더 선택...");
+  }
+
+  getItems(): TFolder[] {
+    return this.app.vault
+      .getAllLoadedFiles()
+      .filter((f): f is TFolder => f instanceof TFolder && f.path !== "/")
+      .sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  getItemText(folder: TFolder): string {
+    return folder.path;
+  }
+
+  onChooseItem(folder: TFolder): void {
+    this.onPick(folder.path);
+  }
+}
 
 class OptionHelpModal extends Modal {
   private info: OptionHelpInfo;
@@ -526,6 +573,35 @@ export class GeminiAssistantSettingTab extends PluginSettingTab {
           })
       );
     this.addHelpButton(tempSetting, "temperature");
+
+    containerEl.createEl("h3", { text: "대화 기록 저장소" });
+
+    const historyFolderSetting = new Setting(containerEl)
+      .setName("대화 기록 저장 폴더")
+      .setDesc(
+        "대화 목록을 볼트 내에 .md 파일로 자동 저장할 폴더 경로입니다 (예: Gemini Chats)."
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder("Gemini Chats")
+          .setValue(this.plugin.settings.chatHistoryFolder)
+          .onChange(async (value) => {
+            this.plugin.settings.chatHistoryFolder = normalizeHistoryFolder(
+              normalizePath(value)
+            );
+            await this.plugin.saveSettings();
+          })
+      )
+      .addButton((btn) =>
+        btn.setButtonText("폴더 선택").onClick(() => {
+          new FolderPickerModal(this.app, async (folderPath) => {
+            this.plugin.settings.chatHistoryFolder = folderPath;
+            await this.plugin.saveSettings();
+            this.display();
+          }).open();
+        })
+      );
+    this.addHelpButton(historyFolderSetting, "chatHistoryFolder");
 
     new Setting(containerEl)
       .setName("사용자 추가 지침 (System Prompt)")
