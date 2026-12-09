@@ -1,5 +1,6 @@
 import { App } from "obsidian";
 import { generateGeminiTurn } from "./geminiClient";
+import { getTranslations } from "./i18n";
 import {
   AttachedRef,
   EditProposal,
@@ -182,7 +183,9 @@ async function runExecutionSubagent(params: {
   const createdProposalIds: string[] = [];
   const maxSteps = Math.max(2, settings.maxSubagentSteps || 8);
 
-  const roleLabel = role === "research" ? "연구" : "편집";
+  const t = getTranslations(settings.language);
+  const roleLabel =
+    role === "research" ? t.roleResearchLabel : t.roleEditorLabel;
 
   for (let step = 0; step < maxSteps; step++) {
     if (cancelToken.cancelled) {
@@ -194,7 +197,7 @@ async function runExecutionSubagent(params: {
     }
 
     callbacks.onStatus(
-      `[실행:${roleLabel}] ${execModel} 작업 중... (${step + 1}/${maxSteps})`
+      t.subagentWorking(roleLabel, execModel, step + 1, maxSteps)
     );
 
     const response = await generateGeminiTurn({
@@ -241,7 +244,7 @@ async function runExecutionSubagent(params: {
       }
 
       const call = part.functionCall!;
-      callbacks.onStatus(`[실행:${roleLabel}] 도구 실행: ${call.name}`);
+      callbacks.onStatus(t.subagentToolRun(roleLabel, call.name));
 
       const result = await executeVaultTool(call.name, call.args ?? {}, {
         app,
@@ -311,6 +314,7 @@ export async function runAgentTurn(params: {
     attachedRefs
   );
 
+  const t = getTranslations(settings.language);
   const usage = createEmptyTokenUsage();
   const maxSteps = Math.max(1, settings.maxToolSteps || 10);
   const orchModel = settings.orchestratorModel.trim() || "gemini-4-carbon";
@@ -321,18 +325,22 @@ export async function runAgentTurn(params: {
   for (let step = 0; step < maxSteps; step++) {
     if (cancelToken.cancelled) {
       return {
-        replyText: "요청이 사용자에 의해 중단되었습니다.",
+        replyText: t.cancelledReply,
         history: workingHistory,
         usage,
         cancelled: true,
       };
     }
 
-    const prefix = settings.dualModelMode ? "[오케스트레이터]" : "[어시스턴트]";
+    const prefix = settings.dualModelMode ? t.actorOrch : "";
     callbacks.onStatus(
       step === 0
-        ? `${prefix} ${orchModel} 계획 수립 중...`
-        : `${prefix} 다음 단계 종합 중... (${step + 1}/${maxSteps})`
+        ? prefix
+          ? `${prefix} ${t.orchPlanning(orchModel)}`
+          : t.assistantThinking(orchModel)
+        : prefix
+        ? `${prefix} ${t.orchSynthesizing(step + 1, maxSteps)}`
+        : t.orchSynthesizing(step + 1, maxSteps)
     );
 
     const response = await generateGeminiTurn({
@@ -366,7 +374,7 @@ export async function runAgentTurn(params: {
     if (functionCalls.length === 0) {
       const replyText = extractVisibleText(modelContent.parts);
       return {
-        replyText: replyText || "(응답 텍스트가 없습니다.)",
+        replyText: replyText || t.emptyReplyText,
         history: workingHistory,
         usage,
         cancelled: false,
@@ -377,7 +385,7 @@ export async function runAgentTurn(params: {
     for (const part of functionCalls) {
       if (cancelToken.cancelled) {
         return {
-          replyText: "도구 실행 중 요청이 중단되었습니다.",
+          replyText: t.cancelledToolReply,
           history: workingHistory,
           usage,
           cancelled: true,
@@ -416,7 +424,10 @@ export async function runAgentTurn(params: {
         callbacks.onToolTrace({
           actor: "orchestrator",
           name: "delegate_research",
-          summary: `연구 위임 완료 (${targetPaths.length > 0 ? targetPaths.join(", ") : searchQuery || "vault"})`,
+          summary:
+            settings.language === "en"
+              ? `Delegated research (${targetPaths.length > 0 ? targetPaths.join(", ") : searchQuery || "vault"})`
+              : `연구 위임 완료 (${targetPaths.length > 0 ? targetPaths.join(", ") : searchQuery || "vault"})`,
           ok: subRes.ok,
         });
 
@@ -462,7 +473,10 @@ export async function runAgentTurn(params: {
         callbacks.onToolTrace({
           actor: "orchestrator",
           name: "delegate_edit",
-          summary: `편집 위임 (${path}) → 제안 ${subRes.proposalIds.length}건`,
+          summary:
+            settings.language === "en"
+              ? `Delegated edit (${path}) → ${subRes.proposalIds.length} proposal(s)`
+              : `편집 위임 (${path}) → 제안 ${subRes.proposalIds.length}건`,
           ok: subRes.ok,
         });
 
@@ -479,7 +493,7 @@ export async function runAgentTurn(params: {
         continue;
       }
 
-      callbacks.onStatus(`${prefix} 도구 실행: ${call.name}`);
+      callbacks.onStatus(t.orchToolRun(prefix || t.actorOrch, call.name));
 
       const result = await executeVaultTool(call.name, args, {
         app,
@@ -509,7 +523,7 @@ export async function runAgentTurn(params: {
   }
 
   return {
-    replyText: `최대 도구 호출 횟수(${maxSteps}단계)에 도달했습니다. 지금까지의 결과를 확인하거나 추가 지시를 입력해 주세요.`,
+    replyText: t.maxStepsReached(maxSteps),
     history: workingHistory,
     usage,
     cancelled: false,

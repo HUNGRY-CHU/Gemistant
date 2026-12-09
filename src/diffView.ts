@@ -1,4 +1,5 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from "obsidian";
+import { getTranslations } from "./i18n";
 import type GeminiVaultPlugin from "./main";
 import { EditProposal } from "./types";
 
@@ -18,7 +19,7 @@ export class GeminiDiffReviewView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "수정안 Diff 비교";
+    return getTranslations(this.plugin.settings.language).diffTabTitle;
   }
 
   getIcon(): string {
@@ -35,6 +36,7 @@ export class GeminiDiffReviewView extends ItemView {
   }
 
   render(): void {
+    const t = getTranslations(this.plugin.settings.language);
     const container = this.contentEl;
     container.empty();
     container.addClass("gva-diff-tab-container");
@@ -45,7 +47,7 @@ export class GeminiDiffReviewView extends ItemView {
     const titleWrap = header.createDiv({ cls: "gva-diff-tab-title-wrap" });
     titleWrap.createEl("h3", {
       cls: "gva-diff-tab-title",
-      text: "노트 수정안 Diff 비교",
+      text: t.diffTabHeading,
     });
 
     const pendingCount = proposals.filter((p) => p.status === "pending").length;
@@ -53,14 +55,14 @@ export class GeminiDiffReviewView extends ItemView {
       cls: "gva-diff-tab-subtitle",
       text:
         proposals.length === 0
-          ? "대기 중인 수정 제안이 없습니다."
-          : `전체 ${proposals.length}건 · 확인 대기 ${pendingCount}건`,
+          ? t.diffTabEmptyCount
+          : t.diffTabCount(proposals.length, pendingCount),
     });
 
     if (pendingCount > 1) {
       const applyAllBtn = header.createEl("button", {
         cls: "gva-btn mod-cta",
-        text: `대기 수정안 모두 적용 (${pendingCount}건)`,
+        text: t.applyAllPendingBtn(pendingCount),
       });
       applyAllBtn.addEventListener("click", async () => {
         for (const p of proposals) {
@@ -73,20 +75,16 @@ export class GeminiDiffReviewView extends ItemView {
 
     if (proposals.length === 0) {
       const empty = container.createDiv({ cls: "gva-diff-tab-empty" });
-      empty.setText(
-        "사이드 뷰 어시스턴트가 수정안을 제안하면 이곳에서 넓은 화면으로 비교하고 적용할 수 있습니다."
-      );
+      empty.setText(t.diffTabEmptyDesc);
       return;
     }
 
-    // Ensure a valid selected proposal
-    let activeProposal =
+    const activeProposal =
       proposals.find((p) => p.id === this.selectedProposalId) ??
       proposals.find((p) => p.status === "pending") ??
       proposals[0];
     this.selectedProposalId = activeProposal.id;
 
-    // Proposal selector strip when multiple proposals exist
     if (proposals.length > 1) {
       const selector = container.createDiv({ cls: "gva-diff-tab-selector" });
       for (const p of proposals) {
@@ -118,6 +116,7 @@ export class GeminiDiffReviewView extends ItemView {
     parent: HTMLElement,
     proposal: EditProposal
   ): void {
+    const t = getTranslations(this.plugin.settings.language);
     const card = parent.createDiv({
       cls: `gva-diff-tab-card gva-status-${proposal.status}`,
     });
@@ -125,7 +124,7 @@ export class GeminiDiffReviewView extends ItemView {
     const metaRow = card.createDiv({ cls: "gva-proposal-head" });
     metaRow.createSpan({
       cls: `gva-badge gva-badge-${proposal.type}`,
-      text: proposal.type === "create" ? "새 노트" : "수정",
+      text: proposal.type === "create" ? t.badgeCreate : t.badgeEdit,
     });
 
     const fileLink = metaRow.createEl("a", {
@@ -143,10 +142,10 @@ export class GeminiDiffReviewView extends ItemView {
     });
 
     const statusLabelMap: Record<EditProposal["status"], string> = {
-      pending: "확인 대기",
-      applied: "적용됨",
-      rejected: "거절됨",
-      conflict: "충돌",
+      pending: t.statusPending,
+      applied: t.statusApplied,
+      rejected: t.statusRejected,
+      conflict: t.statusConflict,
     };
     metaRow.createSpan({
       cls: `gva-status-pill gva-pill-${proposal.status}`,
@@ -164,7 +163,7 @@ export class GeminiDiffReviewView extends ItemView {
       const topActions = card.createDiv({ cls: "gva-proposal-actions" });
       const openNoteBtn = topActions.createEl("button", {
         cls: "gva-btn",
-        text: "원본 노트 열기",
+        text: t.openNoteBtn,
       });
       openNoteBtn.addEventListener("click", () => {
         void this.openTargetNote(proposal.path);
@@ -172,7 +171,7 @@ export class GeminiDiffReviewView extends ItemView {
 
       const applyBtn = topActions.createEl("button", {
         cls: "gva-btn mod-cta",
-        text: "적용",
+        text: t.applyBtn,
       });
       applyBtn.addEventListener("click", () => {
         void this.plugin.applyProposalFromAnyView(proposal);
@@ -180,7 +179,7 @@ export class GeminiDiffReviewView extends ItemView {
 
       const rejectBtn = topActions.createEl("button", {
         cls: "gva-btn",
-        text: "거절",
+        text: t.rejectBtn,
       });
       rejectBtn.addEventListener("click", () => {
         void this.plugin.rejectProposalFromAnyView(proposal);
@@ -211,12 +210,13 @@ export class GeminiDiffReviewView extends ItemView {
   }
 
   private async openTargetNote(path: string): Promise<void> {
+    const t = getTranslations(this.plugin.settings.language);
     const file = this.app.vault.getAbstractFileByPath(path);
     if (file instanceof TFile) {
       const leaf = this.app.workspace.getLeaf("tab");
       await leaf.openFile(file);
     } else {
-      new Notice(`파일을 찾을 수 없습니다: ${path}`);
+      new Notice(t.fileNotFoundNotice(path));
     }
   }
 }

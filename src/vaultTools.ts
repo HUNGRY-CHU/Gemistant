@@ -1,10 +1,12 @@
 import { App, TFile, getAllTags, normalizePath } from "obsidian";
 import { applyPatchEdits, computeDiffHunks, hashText } from "./diff";
+import { getTranslations } from "./i18n";
 import {
   EditProposal,
   GeminiToolDeclaration,
   PluginSettings,
   TextEditOp,
+  UiLanguage,
 } from "./types";
 
 export const READ_ONLY_TOOL_DECLARATIONS: GeminiToolDeclaration[] = [
@@ -676,17 +678,19 @@ async function ensureParentFolderExists(app: App, filePath: string): Promise<voi
  */
 export async function applyProposal(
   app: App,
-  proposal: EditProposal
+  proposal: EditProposal,
+  language: UiLanguage = "ko"
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  const t = getTranslations(language);
   if (proposal.status !== "pending") {
-    return { ok: false, error: "이미 처리된 제안입니다." };
+    return { ok: false, error: t.alreadyProcessedError };
   }
 
   if (proposal.type === "create") {
     const normalized = normalizePath(proposal.path);
     if (app.vault.getAbstractFileByPath(normalized)) {
       proposal.status = "conflict";
-      proposal.errorMessage = "동일한 경로의 파일이 이미 존재합니다.";
+      proposal.errorMessage = t.alreadyExistsError;
       return { ok: false, error: proposal.errorMessage };
     }
     await ensureParentFolderExists(app, normalized);
@@ -698,15 +702,14 @@ export async function applyProposal(
   const file = resolveMarkdownFile(app, proposal.path);
   if (!file) {
     proposal.status = "conflict";
-    proposal.errorMessage = "원본 노트를 찾을 수 없습니다(이동 또는 삭제됨).";
+    proposal.errorMessage = t.sourceNotFoundError;
     return { ok: false, error: proposal.errorMessage };
   }
 
   let conflictError: string | null = null;
   await app.vault.process(file, (currentContent) => {
     if (hashText(currentContent) !== proposal.baseHash) {
-      conflictError =
-        "제안 생성 이후 노트가 수동으로 수정되었습니다. 충돌을 막기 위해 적용을 중단했습니다.";
+      conflictError = t.conflictEditedError;
       return currentContent;
     }
     const patched = applyPatchEdits(currentContent, proposal.edits ?? []);

@@ -1,6 +1,8 @@
 export type ThinkingLevel = "off" | "low" | "medium" | "high";
+export type UiLanguage = "ko" | "en";
 
 export interface PluginSettings {
+  language: UiLanguage;
   apiKey: string;
   dualModelMode: boolean;
   orchestratorModel: string;
@@ -40,6 +42,7 @@ export const MODEL_DESCRIPTIONS: Record<string, string> = {
 };
 
 export const DEFAULT_SETTINGS: PluginSettings = {
+  language: "ko",
   apiKey: "",
   dualModelMode: true,
   orchestratorModel: "gemini-4-carbon",

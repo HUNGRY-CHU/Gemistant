@@ -18,6 +18,7 @@ import {
   normalizeHistoryFolder,
   saveConversationToVault,
 } from "./chatStore";
+import { TranslationSet, getTranslations } from "./i18n";
 import type GeminiVaultPlugin from "./main";
 import {
   AttachedRef,
@@ -36,10 +37,10 @@ export const VIEW_TYPE_GEMINI_ASSISTANT = "gemini-vault-assistant-view";
 class NotePickerModal extends FuzzySuggestModal<TFile> {
   private onPick: (file: TFile) => void;
 
-  constructor(app: App, onPick: (file: TFile) => void) {
+  constructor(app: App, placeholder: string, onPick: (file: TFile) => void) {
     super(app);
     this.onPick = onPick;
-    this.setPlaceholder("첨부할 노트 검색...");
+    this.setPlaceholder(placeholder);
   }
 
   getItems(): TFile[] {
@@ -69,11 +70,13 @@ interface ActiveMentionQuery {
   query: string;
 }
 
-function formatTraceActor(t: ToolTrace): string {
-  if (t.actor === "execution") {
-    return t.subagentRole === "research" ? "[실행:연구]" : "[실행:편집]";
+function formatTraceActor(trace: ToolTrace, t: TranslationSet): string {
+  if (trace.actor === "execution") {
+    return trace.subagentRole === "research"
+      ? t.actorExecResearch
+      : t.actorExecEditor;
   }
-  return "[오케]";
+  return t.actorOrch;
 }
 
 function generateSessionId(): string {
@@ -92,7 +95,7 @@ export class GeminiAssistantView extends ItemView {
   plugin: GeminiVaultPlugin;
 
   private sessionId = generateSessionId();
-  private sessionTitle = "새 대화";
+  private sessionTitle = "";
   private sessionCreatedAt = Date.now();
   private sessionUpdatedAt = Date.now();
   private sessionFilePath = "";
@@ -108,13 +111,11 @@ export class GeminiAssistantView extends ItemView {
   private liveStatusText = "";
   private liveTraces: ToolTrace[] = [];
 
-  // Conversation history list state
   private showHistoryPanel = false;
   private historySearchQuery = "";
   private historyItems: ConversationSummary[] = [];
   private isLoadingHistory = false;
 
-  // @ Mention autocomplete state
   private mentionMatches: MentionMatch[] = [];
   private mentionActiveIdx = 0;
   private activeMentionRange: ActiveMentionQuery | null = null;
@@ -132,16 +133,32 @@ export class GeminiAssistantView extends ItemView {
     this.plugin = plugin;
   }
 
+  private t(): TranslationSet {
+    return getTranslations(this.plugin.settings.language);
+  }
+
   getViewType(): string {
     return VIEW_TYPE_GEMINI_ASSISTANT;
   }
 
   getDisplayText(): string {
-    return "어시스턴트";
+    return this.t().assistantTitle;
   }
 
   getIcon(): string {
     return "sparkles";
+  }
+
+  refreshLanguage(): void {
+    const draft = this.inputEl?.value ?? "";
+    this.buildLayout();
+    if (draft) {
+      this.inputEl.value = draft;
+      this.autoResizeTextarea();
+    }
+    this.renderMessages();
+    this.renderAttachments();
+    this.updateHeaderUsage();
   }
 
   async onProposalStateUpdated(): Promise<void> {
@@ -178,6 +195,7 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private buildLayout(): void {
+    const t = this.t();
     const container = this.contentEl;
     container.empty();
     container.addClass("gva-view-container");
@@ -185,14 +203,14 @@ export class GeminiAssistantView extends ItemView {
     // Header
     const header = container.createDiv({ cls: "gva-header" });
     const titleGroup = header.createDiv({ cls: "gva-header-left" });
-    titleGroup.createSpan({ cls: "gva-title", text: "어시스턴트" });
+    titleGroup.createSpan({ cls: "gva-title", text: t.assistantTitle });
     this.usageBadgeEl = titleGroup.createSpan({ cls: "gva-usage-badge" });
 
     const actions = header.createDiv({ cls: "gva-header-actions" });
 
     this.historyBtnEl = actions.createEl("button", {
-      cls: "gva-icon-btn",
-      attr: { "aria-label": "대화 목록", title: "대화 목록" },
+      cls: `gva-icon-btn ${this.showHistoryPanel ? "is-active" : ""}`,
+      attr: { "aria-label": t.historyBtnLabel, title: t.historyBtnLabel },
     });
     setIcon(this.historyBtnEl, "history");
     this.historyBtnEl.addEventListener("click", () => {
@@ -201,14 +219,14 @@ export class GeminiAssistantView extends ItemView {
 
     const newChatBtn = actions.createEl("button", {
       cls: "gva-icon-btn",
-      attr: { "aria-label": "새 대화", title: "새 대화" },
+      attr: { "aria-label": t.newChatBtnLabel, title: t.newChatBtnLabel },
     });
     setIcon(newChatBtn, "message-square-plus");
     newChatBtn.addEventListener("click", () => this.resetConversation());
 
     const settingsBtn = actions.createEl("button", {
       cls: "gva-icon-btn",
-      attr: { "aria-label": "설정 열기", title: "설정 열기" },
+      attr: { "aria-label": t.settingsBtnLabel, title: t.settingsBtnLabel },
     });
     setIcon(settingsBtn, "settings");
     settingsBtn.addEventListener("click", () => {
@@ -223,35 +241,34 @@ export class GeminiAssistantView extends ItemView {
       }
     });
 
-    // Scrollable main body (chat messages or history list)
+    // Scrollable main body
     this.messagesEl = container.createDiv({ cls: "gva-messages" });
 
     // Composer footer
     const composer = container.createDiv({ cls: "gva-composer" });
 
-    // @ mention popup anchored above composer
     this.mentionPopupEl = composer.createDiv({ cls: "gva-mention-popup" });
     this.mentionPopupEl.style.display = "none";
 
     const toolbar = composer.createDiv({ cls: "gva-composer-toolbar" });
     const attachBtn = toolbar.createEl("button", {
       cls: "gva-chip-btn",
-      text: "+ 노트 첨부",
+      text: t.attachNoteBtn,
     });
     attachBtn.addEventListener("click", () => {
-      new NotePickerModal(this.app, (file) => {
+      new NotePickerModal(this.app, this.t().notePickerPlaceholder, (file) => {
         this.attachNotePath(file.path);
       }).open();
     });
 
     const activeBtn = toolbar.createEl("button", {
       cls: "gva-chip-btn",
-      text: "+ 현재 노트",
+      text: t.attachActiveBtn,
     });
     activeBtn.addEventListener("click", () => {
       const active = this.app.workspace.getActiveFile();
       if (!active) {
-        new Notice("현재 열려 있는 노트가 없습니다.");
+        new Notice(this.t().noActiveNoteNotice);
         return;
       }
       this.attachNotePath(active.path);
@@ -259,14 +276,19 @@ export class GeminiAssistantView extends ItemView {
 
     const modeChip = toolbar.createEl("button", {
       cls: "gva-chip-btn gva-mode-chip",
-      text: this.plugin.settings.dualModelMode ? "듀얼 모델 ON" : "단일 모델",
-      attr: { title: "클릭하여 오케스트레이션/실행 모델 분리 모드 전환" },
+      text: this.plugin.settings.dualModelMode
+        ? t.dualModeOn
+        : t.singleModeLabel,
+      attr: { title: t.dualModeToggleTooltip },
     });
     modeChip.addEventListener("click", async () => {
       this.plugin.settings.dualModelMode = !this.plugin.settings.dualModelMode;
       await this.plugin.saveSettings();
+      const curT = this.t();
       modeChip.setText(
-        this.plugin.settings.dualModelMode ? "듀얼 모델 ON" : "단일 모델"
+        this.plugin.settings.dualModelMode
+          ? curT.dualModeOn
+          : curT.singleModeLabel
       );
       this.updateHeaderUsage();
     });
@@ -277,7 +299,7 @@ export class GeminiAssistantView extends ItemView {
     this.inputEl = inputRow.createEl("textarea", {
       cls: "gva-textarea",
       attr: {
-        placeholder: "질문 또는 수정 요청 (@로 파일·폴더 호출, Enter 전송, Shift+Enter 줄바꿈)",
+        placeholder: t.composerPlaceholder,
         rows: "2",
         enterkeyhint: "send",
       },
@@ -293,7 +315,6 @@ export class GeminiAssistantView extends ItemView {
     });
 
     this.inputEl.addEventListener("keydown", (e: KeyboardEvent) => {
-      // Handle @ mention popup navigation first
       if (this.mentionMatches.length > 0 && this.activeMentionRange) {
         if (e.key === "ArrowDown") {
           e.preventDefault();
@@ -325,7 +346,6 @@ export class GeminiAssistantView extends ItemView {
         }
       }
 
-      // Enter sends immediately; Shift+Enter inserts a newline
       if (
         e.key === "Enter" &&
         !e.shiftKey &&
@@ -335,7 +355,6 @@ export class GeminiAssistantView extends ItemView {
       ) {
         e.preventDefault();
         if (e.isComposing) {
-          // Wait briefly so IME finishes committing the final Korean syllable
           window.setTimeout(() => {
             void this.handleSendOrStop();
           }, 15);
@@ -346,8 +365,8 @@ export class GeminiAssistantView extends ItemView {
     });
 
     this.sendBtnEl = inputRow.createEl("button", {
-      cls: "gva-send-btn mod-cta",
-      text: "전송",
+      cls: `gva-send-btn ${this.isRunning ? "" : "mod-cta"}`,
+      text: this.isRunning ? t.stopBtn : t.sendBtn,
     });
     this.sendBtnEl.addEventListener("click", () => {
       void this.handleSendOrStop();
@@ -463,6 +482,7 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private renderMentionPopup(): void {
+    const t = this.t();
     const popup = this.mentionPopupEl;
     popup.empty();
 
@@ -473,7 +493,7 @@ export class GeminiAssistantView extends ItemView {
 
     popup.style.display = "flex";
     const header = popup.createDiv({ cls: "gva-mention-header" });
-    header.setText("파일 또는 폴더 선택 (↑↓ 이동, Enter/탭 선택)");
+    header.setText(t.mentionHeader);
 
     this.mentionMatches.forEach((item, idx) => {
       const row = popup.createDiv({
@@ -484,7 +504,7 @@ export class GeminiAssistantView extends ItemView {
 
       row.createSpan({
         cls: `gva-mention-type gva-mention-${item.type}`,
-        text: item.type === "folder" ? "폴더" : "노트",
+        text: item.type === "folder" ? t.mentionFolderBadge : t.mentionFileBadge,
       });
       row.createSpan({
         cls: "gva-mention-path",
@@ -559,7 +579,7 @@ export class GeminiAssistantView extends ItemView {
     this.sessionUpdatedAt = Date.now();
     const session: SavedConversation = {
       id: this.sessionId,
-      title: this.sessionTitle,
+      title: this.sessionTitle || this.t().historyDefaultTitle,
       filePath: this.sessionFilePath,
       createdAt: this.sessionCreatedAt,
       updatedAt: this.sessionUpdatedAt,
@@ -583,14 +603,15 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private async openSavedConversation(filePath: string): Promise<void> {
+    const t = this.t();
     if (this.isRunning) {
-      new Notice("현재 응답 생성이 끝난 뒤 대화를 전환해 주세요.");
+      new Notice(t.historyBusyNotice);
       return;
     }
 
     const loaded = await loadConversationFromFile(this.app, filePath);
     if (!loaded) {
-      new Notice("대화 파일을 불러오지 못했습니다.");
+      new Notice(t.historyLoadError);
       return;
     }
 
@@ -616,6 +637,7 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private renderHistoryPanel(el: HTMLElement): void {
+    const t = this.t();
     const panel = el.createDiv({ cls: "gva-history-panel" });
     const folderName = normalizeHistoryFolder(
       this.plugin.settings.chatHistoryFolder
@@ -624,11 +646,11 @@ export class GeminiAssistantView extends ItemView {
     const topBar = panel.createDiv({ cls: "gva-history-topbar" });
     topBar.createDiv({
       cls: "gva-history-title",
-      text: "저장된 대화 목록",
+      text: t.historyTitle,
     });
     topBar.createDiv({
       cls: "gva-history-folder-badge",
-      text: `저장 폴더: ${folderName}`,
+      text: t.historyFolderLabel(folderName),
     });
 
     const controls = panel.createDiv({ cls: "gva-history-controls" });
@@ -636,14 +658,13 @@ export class GeminiAssistantView extends ItemView {
       cls: "gva-history-search",
       attr: {
         type: "search",
-        placeholder: "대화 제목 또는 내용 검색...",
+        placeholder: t.historySearchPlaceholder,
       },
     });
     searchInput.value = this.historySearchQuery;
     searchInput.addEventListener("input", () => {
       this.historySearchQuery = searchInput.value;
       this.renderMessages();
-      // Refocus search input after re-render
       const nextSearch = this.messagesEl.querySelector(
         ".gva-history-search"
       ) as HTMLInputElement | null;
@@ -658,7 +679,7 @@ export class GeminiAssistantView extends ItemView {
 
     const newBtn = controls.createEl("button", {
       cls: "gva-btn mod-cta",
-      text: "+ 새 대화",
+      text: t.historyNewChatBtn,
     });
     newBtn.addEventListener("click", () => {
       this.resetConversation();
@@ -667,7 +688,7 @@ export class GeminiAssistantView extends ItemView {
     if (this.isLoadingHistory) {
       panel.createDiv({
         cls: "gva-history-empty",
-        text: "대화 목록을 불러오는 중...",
+        text: t.historyLoading,
       });
       return;
     }
@@ -684,9 +705,7 @@ export class GeminiAssistantView extends ItemView {
     if (filtered.length === 0) {
       panel.createDiv({
         cls: "gva-history-empty",
-        text: q
-          ? "검색 조건에 맞는 대화가 없습니다."
-          : `아직 저장된 대화가 없습니다. 대화를 시작하면 '${folderName}' 폴더에 자동 저장됩니다.`,
+        text: q ? t.historyNoMatch : t.historyEmpty(folderName),
       });
       return;
     }
@@ -707,13 +726,13 @@ export class GeminiAssistantView extends ItemView {
       if (isCurrent) {
         head.createSpan({
           cls: "gva-status-pill gva-pill-applied",
-          text: "현재 대화",
+          text: t.historyCurrentBadge,
         });
       }
 
       const delBtn = head.createEl("button", {
         cls: "gva-history-del-btn",
-        attr: { "aria-label": "대화 삭제", title: "삭제" },
+        attr: { "aria-label": t.historyDeleteTitle, title: t.historyDeleteTitle },
         text: "×",
       });
       delBtn.addEventListener("click", async (e) => {
@@ -725,13 +744,13 @@ export class GeminiAssistantView extends ItemView {
         if (isCurrent) {
           this.sessionFilePath = "";
         }
-        new Notice("대화가 휴지통으로 이동되었습니다.");
+        new Notice(this.t().historyDeletedNotice);
         this.renderMessages();
       });
 
       card.createDiv({
         cls: "gva-history-card-meta",
-        text: `${formatTimestamp(item.updatedAt)} · 메시지 ${item.messageCount}개`,
+        text: t.historyMeta(formatTimestamp(item.updatedAt), item.messageCount),
       });
 
       if (item.preview) {
@@ -762,7 +781,7 @@ export class GeminiAssistantView extends ItemView {
       this.cancelToken.cancelled = true;
     }
     this.sessionId = generateSessionId();
-    this.sessionTitle = "새 대화";
+    this.sessionTitle = "";
     this.sessionCreatedAt = Date.now();
     this.sessionUpdatedAt = Date.now();
     this.sessionFilePath = "";
@@ -785,15 +804,15 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private updateHeaderUsage(): void {
+    const t = this.t();
     const { orchestrator, execution } = this.sessionUsage;
     const totalIn = orchestrator.promptTokens + execution.promptTokens;
     const totalOut = orchestrator.outputTokens + execution.outputTokens;
-    this.usageBadgeEl.setText(
-      `입력 ${totalIn.toLocaleString()} · 출력 ${totalOut.toLocaleString()}`
-    );
+    this.usageBadgeEl.setText(t.headerUsage(totalIn, totalOut));
   }
 
   private renderAttachments(): void {
+    const t = this.t();
     this.attachmentsEl.empty();
     if (this.attachedRefs.length === 0) {
       this.attachmentsEl.style.display = "none";
@@ -805,7 +824,7 @@ export class GeminiAssistantView extends ItemView {
       const chip = this.attachmentsEl.createDiv({ cls: "gva-attachment-chip" });
       chip.createSpan({
         cls: `gva-ref-kind gva-ref-${ref.type}`,
-        text: ref.type === "folder" ? "폴더" : "노트",
+        text: ref.type === "folder" ? t.refFolderBadge : t.refFileBadge,
       });
       chip.createSpan({
         text: ref.type === "folder" ? `${ref.path}/` : ref.path,
@@ -824,6 +843,7 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private renderMessages(): void {
+    const t = this.t();
     const el = this.messagesEl;
     el.empty();
 
@@ -836,20 +856,15 @@ export class GeminiAssistantView extends ItemView {
       const empty = el.createDiv({ cls: "gva-empty-state" });
       empty.createEl("div", {
         cls: "gva-empty-title",
-        text: "보관함 AI 어시스턴트",
+        text: t.emptyTitle,
       });
       empty.createEl("div", {
         cls: "gva-empty-desc",
-        text: "입력창에 @ 를 입력해 파일이나 폴더를 바로 지정할 수 있습니다. 모든 수정은 Diff 확인 후 승인해야 반영됩니다.",
+        text: t.emptyDesc,
       });
 
-      const starters = [
-        "현재 열린 노트의 핵심 내용을 요약해줘",
-        "현재 노트의 오탈자와 문장 흐름을 개선할 수정안을 제안해줘",
-        "최근 작성한 노트들에서 관련된 주제와 연결할 링크를 찾아줘",
-      ];
       const starterList = empty.createDiv({ cls: "gva-starter-list" });
-      for (const prompt of starters) {
+      for (const prompt of t.starterPrompts) {
         const btn = starterList.createEl("button", {
           cls: "gva-starter-btn",
           text: prompt,
@@ -896,18 +911,18 @@ export class GeminiAssistantView extends ItemView {
       if (msg.toolTraces && msg.toolTraces.length > 0) {
         const details = row.createEl("details", { cls: "gva-traces" });
         details.createEl("summary", {
-          text: `작업/도구 실행 기록 (${msg.toolTraces.length}건)`,
+          text: t.toolTracesSummary(msg.toolTraces.length),
         });
         const list = details.createEl("ul", { cls: "gva-trace-list" });
-        for (const t of msg.toolTraces) {
+        for (const tr of msg.toolTraces) {
           const li = list.createEl("li", {
-            cls: t.ok ? "gva-trace-ok" : "gva-trace-err",
+            cls: tr.ok ? "gva-trace-ok" : "gva-trace-err",
           });
           li.createSpan({
-            cls: `gva-actor-tag gva-actor-${t.actor}`,
-            text: formatTraceActor(t),
+            cls: `gva-actor-tag gva-actor-${tr.actor}`,
+            text: formatTraceActor(tr, t),
           });
-          li.appendText(` ${t.summary}`);
+          li.appendText(` ${tr.summary}`);
         }
       }
 
@@ -929,20 +944,17 @@ export class GeminiAssistantView extends ItemView {
         const orchTotal = orchestrator.promptTokens + orchestrator.outputTokens;
         const execTotal = execution.promptTokens + execution.outputTokens;
         if (orchTotal > 0 || execTotal > 0) {
-          const parts: string[] = [];
-          if (orchTotal > 0) {
-            parts.push(
-              `오케 ${orchestrator.promptTokens.toLocaleString()}/${orchestrator.outputTokens.toLocaleString()}`
-            );
-          }
-          if (execTotal > 0) {
-            parts.push(
-              `실행 ${execution.promptTokens.toLocaleString()}/${execution.outputTokens.toLocaleString()}`
-            );
-          }
+          const orchPart =
+            orchTotal > 0
+              ? `${t.orchTokenLabel} ${orchestrator.promptTokens.toLocaleString()}/${orchestrator.outputTokens.toLocaleString()}`
+              : "";
+          const execPart =
+            execTotal > 0
+              ? `${t.execTokenLabel} ${execution.promptTokens.toLocaleString()}/${execution.outputTokens.toLocaleString()}`
+              : "";
           row.createDiv({
             cls: "gva-msg-usage",
-            text: `토큰(In/Out): ${parts.join(" · ")}`,
+            text: t.tokenLine(orchPart, execPart),
           });
         }
       }
@@ -952,19 +964,19 @@ export class GeminiAssistantView extends ItemView {
       const statusBox = el.createDiv({ cls: "gva-live-status" });
       statusBox.createDiv({
         cls: "gva-live-label",
-        text: this.liveStatusText || "처리 중...",
+        text: this.liveStatusText || t.processingText,
       });
       if (this.liveTraces.length > 0) {
         const traceList = statusBox.createDiv({ cls: "gva-live-traces" });
-        for (const t of this.liveTraces.slice(-5)) {
+        for (const tr of this.liveTraces.slice(-5)) {
           const item = traceList.createDiv({
-            cls: t.ok ? "gva-trace-ok" : "gva-trace-err",
+            cls: tr.ok ? "gva-trace-ok" : "gva-trace-err",
           });
           item.createSpan({
-            cls: `gva-actor-tag gva-actor-${t.actor}`,
-            text: formatTraceActor(t),
+            cls: `gva-actor-tag gva-actor-${tr.actor}`,
+            text: formatTraceActor(tr, t),
           });
-          item.appendText(` ${t.summary}`);
+          item.appendText(` ${tr.summary}`);
         }
       }
     }
@@ -973,6 +985,7 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private renderProposalList(parent: HTMLElement, proposalIds: string[]): void {
+    const t = this.t();
     const proposals = proposalIds
       .map((id) => this.proposals.get(id))
       .filter((p): p is EditProposal => Boolean(p));
@@ -986,7 +999,7 @@ export class GeminiAssistantView extends ItemView {
       const batchBar = wrap.createDiv({ cls: "gva-batch-bar" });
       const applyAllBtn = batchBar.createEl("button", {
         cls: "gva-btn mod-cta",
-        text: `모든 수정안 적용 (${pendingOnes.length}건)`,
+        text: t.applyAllBtn(pendingOnes.length),
       });
       applyAllBtn.addEventListener("click", async () => {
         for (const p of pendingOnes) {
@@ -1003,7 +1016,7 @@ export class GeminiAssistantView extends ItemView {
       const head = card.createDiv({ cls: "gva-proposal-head" });
       head.createSpan({
         cls: `gva-badge gva-badge-${proposal.type}`,
-        text: proposal.type === "create" ? "새 노트" : "수정",
+        text: proposal.type === "create" ? t.badgeCreate : t.badgeEdit,
       });
 
       const fileLink = head.createEl("a", {
@@ -1021,10 +1034,10 @@ export class GeminiAssistantView extends ItemView {
       });
 
       const statusLabelMap: Record<EditProposal["status"], string> = {
-        pending: "확인 대기",
-        applied: "적용됨",
-        rejected: "거절됨",
-        conflict: "충돌",
+        pending: t.statusPending,
+        applied: t.statusApplied,
+        rejected: t.statusRejected,
+        conflict: t.statusConflict,
       };
       head.createSpan({
         cls: `gva-status-pill gva-pill-${proposal.status}`,
@@ -1060,7 +1073,7 @@ export class GeminiAssistantView extends ItemView {
       const btnRow = card.createDiv({ cls: "gva-proposal-actions" });
       const expandBtn = btnRow.createEl("button", {
         cls: "gva-btn",
-        text: "메인 탭에서 크게 보기",
+        text: t.openInMainTabBtn,
       });
       expandBtn.addEventListener("click", () => {
         void this.plugin.openDiffReviewTab(proposal.id);
@@ -1069,7 +1082,7 @@ export class GeminiAssistantView extends ItemView {
       if (proposal.status === "pending") {
         const applyBtn = btnRow.createEl("button", {
           cls: "gva-btn mod-cta",
-          text: "적용",
+          text: t.applyBtn,
         });
         applyBtn.addEventListener("click", () => {
           void this.handleApplyProposal(proposal);
@@ -1077,7 +1090,7 @@ export class GeminiAssistantView extends ItemView {
 
         const rejectBtn = btnRow.createEl("button", {
           cls: "gva-btn",
-          text: "거절",
+          text: t.rejectBtn,
         });
         rejectBtn.addEventListener("click", () => {
           void this.plugin.rejectProposalFromAnyView(proposal);
@@ -1096,7 +1109,7 @@ export class GeminiAssistantView extends ItemView {
       const leaf = this.app.workspace.getLeaf(false);
       await leaf.openFile(file);
     } else {
-      new Notice(`파일을 찾을 수 없습니다: ${path}`);
+      new Notice(this.t().fileNotFoundNotice(path));
     }
   }
 
@@ -1108,7 +1121,6 @@ export class GeminiAssistantView extends ItemView {
       }
     };
 
-    // Match inline @path tokens written manually without clicking the popup
     const matches = text.matchAll(/(?:^|\s)@([^\s@]+(?:\/[^\s@]+)*)/g);
     for (const m of matches) {
       const rawToken = m[1].replace(/\/+$/, "");
@@ -1127,11 +1139,12 @@ export class GeminiAssistantView extends ItemView {
   }
 
   private async handleSendOrStop(): Promise<void> {
+    const t = this.t();
     if (this.isRunning) {
       if (this.cancelToken) {
         this.cancelToken.cancelled = true;
       }
-      this.sendBtnEl.setText("중단 중...");
+      this.sendBtnEl.setText(t.stoppingBtn);
       this.sendBtnEl.disabled = true;
       return;
     }
@@ -1140,7 +1153,7 @@ export class GeminiAssistantView extends ItemView {
     if (!rawText) return;
 
     if (!this.plugin.settings.apiKey.trim()) {
-      new Notice("먼저 설정에서 Gemini API 키를 입력해 주세요.", 5000);
+      new Notice(t.enterApiKeyNotice, 5000);
       return;
     }
 
@@ -1166,10 +1179,10 @@ export class GeminiAssistantView extends ItemView {
     this.messages.push(userMsg);
 
     this.isRunning = true;
-    this.liveStatusText = "Gemini 연결 중...";
+    this.liveStatusText = t.connectingGemini;
     this.liveTraces = [];
     this.cancelToken = { cancelled: false };
-    this.sendBtnEl.setText("중단");
+    this.sendBtnEl.setText(t.stopBtn);
     this.sendBtnEl.removeClass("mod-cta");
     this.renderMessages();
 
@@ -1247,11 +1260,12 @@ export class GeminiAssistantView extends ItemView {
         createdAt: Date.now(),
       });
     } finally {
+      const finalT = this.t();
       this.isRunning = false;
       this.cancelToken = null;
       this.liveStatusText = "";
       this.sendBtnEl.disabled = false;
-      this.sendBtnEl.setText("전송");
+      this.sendBtnEl.setText(finalT.sendBtn);
       this.sendBtnEl.addClass("mod-cta");
       this.renderMessages();
       await this.persistCurrentSession();

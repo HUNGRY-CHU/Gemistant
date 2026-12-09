@@ -1,4 +1,5 @@
 import { requestUrl } from "obsidian";
+import { getTranslations } from "./i18n";
 import {
   GeminiContent,
   GeminiGenerateResponse,
@@ -6,6 +7,7 @@ import {
   GeminiToolDeclaration,
   PluginSettings,
   ThinkingLevel,
+  UiLanguage,
 } from "./types";
 
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -128,7 +130,7 @@ export async function generateGeminiTurn(params: {
   const { settings, systemInstruction, contents, tools } = params;
 
   if (!settings.apiKey.trim()) {
-    throw new Error("Gemini API 키가 설정되지 않았습니다. 플러그인 설정에서 입력해 주세요.");
+    throw new Error(getTranslations(settings.language).apiKeyMissingError);
   }
 
   const model =
@@ -207,10 +209,11 @@ export async function generateGeminiTurn(params: {
  */
 export async function fetchAvailableGeminiModels(
   apiKey: string,
-  builtinModels: string[] = []
+  builtinModels: string[] = [],
+  language: UiLanguage = "ko"
 ): Promise<{ fetched: string[]; merged: string[] }> {
   if (!apiKey.trim()) {
-    throw new Error("API 키를 먼저 입력하세요.");
+    throw new Error(getTranslations(language).apiKeyMissingError);
   }
 
   const collected: string[] = [];

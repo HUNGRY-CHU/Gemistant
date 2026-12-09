@@ -1,5 +1,6 @@
 import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { GeminiDiffReviewView, VIEW_TYPE_DIFF_REVIEW } from "./diffView";
+import { getTranslations } from "./i18n";
 import { GeminiAssistantSettingTab } from "./settings";
 import {
   BUILTIN_GEMINI_MODELS,
@@ -16,6 +17,7 @@ export default class GeminiVaultPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    const t = getTranslations(this.settings.language);
 
     this.registerView(
       VIEW_TYPE_GEMINI_ASSISTANT,
@@ -27,13 +29,13 @@ export default class GeminiVaultPlugin extends Plugin {
       (leaf) => new GeminiDiffReviewView(leaf, this)
     );
 
-    this.addRibbonIcon("sparkles", "어시스턴트 열기", () => {
+    this.addRibbonIcon("sparkles", t.assistantTitle, () => {
       void this.activateView();
     });
 
     this.addCommand({
       id: "open-gemini-assistant",
-      name: "어시스턴트 사이드 뷰 열기",
+      name: t.openAssistantCmd,
       callback: () => {
         void this.activateView();
       },
@@ -41,7 +43,7 @@ export default class GeminiVaultPlugin extends Plugin {
 
     this.addCommand({
       id: "ask-gemini-about-current-note",
-      name: "현재 노트를 어시스턴트에 첨부해 열기",
+      name: t.askCurrentNoteCmd,
       checkCallback: (checking: boolean) => {
         const activeFile = this.app.workspace.getActiveFile();
         if (!activeFile) return false;
@@ -54,7 +56,7 @@ export default class GeminiVaultPlugin extends Plugin {
 
     this.addCommand({
       id: "open-diff-review-tab",
-      name: "수정안 Diff 비교 탭 열기",
+      name: t.openDiffTabCmd,
       callback: () => {
         void this.openDiffReviewTab();
       },
@@ -65,6 +67,18 @@ export default class GeminiVaultPlugin extends Plugin {
 
   onunload(): void {
     // Leaves are automatically cleaned up by Obsidian on unload
+  }
+
+  refreshAllViews(): void {
+    const assistantLeaves = this.app.workspace.getLeavesOfType(
+      VIEW_TYPE_GEMINI_ASSISTANT
+    );
+    for (const leaf of assistantLeaves) {
+      if (leaf.view instanceof GeminiAssistantView) {
+        leaf.view.refreshLanguage();
+      }
+    }
+    this.refreshDiffReviewViews();
   }
 
   setSessionProposals(proposals: EditProposal[]): void {
@@ -112,11 +126,12 @@ export default class GeminiVaultPlugin extends Plugin {
   }
 
   async applyProposalFromAnyView(proposal: EditProposal): Promise<void> {
-    const res = await applyProposal(this.app, proposal);
+    const t = getTranslations(this.settings.language);
+    const res = await applyProposal(this.app, proposal, this.settings.language);
     if (res.ok) {
-      new Notice(`적용 완료: ${proposal.path}`);
+      new Notice(t.appliedNotice(proposal.path));
     } else {
-      new Notice(`적용 실패: ${res.error}`, 6000);
+      new Notice(t.applyFailedNotice(res.error), 6000);
     }
     await this.syncAfterProposalMutation();
   }
@@ -178,6 +193,9 @@ export default class GeminiVaultPlugin extends Plugin {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, raw ?? {});
     if (raw && typeof raw.model === "string" && !raw.orchestratorModel) {
       this.settings.orchestratorModel = raw.model;
+    }
+    if (this.settings.language !== "ko" && this.settings.language !== "en") {
+      this.settings.language = "ko";
     }
     this.settings.availableModels = Array.from(
       new Set([
