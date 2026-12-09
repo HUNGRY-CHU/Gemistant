@@ -157,7 +157,7 @@ export async function saveConversationToVault(
 
   const existingFile = app.vault.getAbstractFileByPath(targetPath);
   if (existingFile instanceof TFile) {
-    await app.vault.modify(existingFile, markdown);
+    await app.vault.process(existingFile, () => markdown);
   } else {
     await app.vault.create(targetPath, markdown);
   }
