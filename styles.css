@@ -456,9 +456,13 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   box-shadow: var(--shadow-s);
-  display: flex;
+  display: none;
   flex-direction: column;
   z-index: 30;
+}
+
+.gva-mention-popup.is-open {
+  display: flex;
 }
 
 .gva-mention-header {
@@ -651,6 +655,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.gva-hidden {
+  display: none;
+}
+
+.gva-settings-textarea {
+  width: 100%;
 }
 
 .gva-attachment-chip {
