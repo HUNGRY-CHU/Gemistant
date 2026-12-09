@@ -129,12 +129,27 @@
 }
 
 .gva-msg-user {
-  background: var(--background-secondary);
-  align-self: stretch;
+  align-self: flex-end;
+  max-width: 88%;
+  border-radius: 14px 14px 4px 14px;
+  background: rgba(var(--color-blue-rgb), 0.14);
+  border-color: rgba(var(--color-blue-rgb), 0.32);
+}
+
+.theme-light .gva-msg-user {
+  background: rgba(var(--color-blue-rgb), 0.11);
+  border-color: rgba(var(--color-blue-rgb), 0.28);
+}
+
+.theme-dark .gva-msg-user {
+  background: rgba(var(--color-blue-rgb), 0.22);
+  border-color: rgba(var(--color-blue-rgb), 0.42);
 }
 
 .gva-msg-assistant {
+  align-self: stretch;
   background: var(--background-primary);
+  border-radius: 12px 12px 12px 4px;
 }
 
 .gva-msg-text {
@@ -726,4 +741,91 @@
   border: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-small);
   line-height: 1.45;
+}
+
+/* Main Tab Diff Review View */
+.gva-diff-tab-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.gva-diff-tab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.gva-diff-tab-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gva-diff-tab-title {
+  margin: 0;
+}
+
+.gva-diff-tab-subtitle {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.gva-diff-tab-empty {
+  margin: auto 0;
+  text-align: center;
+  color: var(--text-muted);
+  padding: 32px 16px;
+}
+
+.gva-diff-tab-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gva-diff-tab-pill {
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  cursor: pointer;
+}
+
+.gva-diff-tab-pill.is-selected {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.gva-diff-tab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.gva-diff-tab-reason {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+}
+
+.gva-diff-box-large {
+  flex: 1;
+  max-height: none;
+  font-size: 13px;
+  line-height: 1.55;
 }
